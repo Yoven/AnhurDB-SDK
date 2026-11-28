@@ -203,6 +203,7 @@ export abstract class MemoryManifestApi extends MemoryLookupApi {
       "hub",
       "file",
       "router",
+      "document",
     ];
   }
 

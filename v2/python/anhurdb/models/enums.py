@@ -27,6 +27,7 @@ class MemoryType(str, Enum):
     HUB = "hub"
     FILE = "file"
     ROUTER = "router"  # Macro-theme backbone: a hub of hubs (ADR-0005)
+    DOCUMENT = "document"  # Per-file index node built over a library document (ADR-0041)
 
 class MemoryStatus(str, Enum):
     """

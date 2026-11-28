@@ -58,5 +58,6 @@ func (m *Memory) ListTypes() []models.MemoryType {
 		models.TypeHub,
 		models.TypeFile,
 		models.TypeRouter,
+		models.TypeDocument,
 	}
 }

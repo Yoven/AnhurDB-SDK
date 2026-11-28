@@ -35,7 +35,9 @@ export type MemoryType =
   | "hub"
   | "file"
   /** Macro-theme backbone: a hub of hubs (ADR-0005). */
-  | "router";
+  | "router"
+  /** Per-file index node built over a library document (ADR-0041). */
+  | "document";
 
 /**
  * Lifecycle status of a cognitive record.

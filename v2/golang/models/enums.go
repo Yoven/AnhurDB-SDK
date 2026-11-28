@@ -31,6 +31,7 @@ const (
 	TypeHub          MemoryType = "hub"          // Cross-session cluster
 	TypeFile         MemoryType = "file"         // Uploaded document root
 	TypeRouter       MemoryType = "router"       // Macro-theme backbone: a hub of hubs (ADR-0005)
+	TypeDocument     MemoryType = "document"     // Per-file index node built over a library document (ADR-0041)
 )
 
 // MemoryStatus defines the lifecycle status of a record.
