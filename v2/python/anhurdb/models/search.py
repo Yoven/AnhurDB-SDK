@@ -67,6 +67,17 @@ class SearchHitSignals(BaseModel):
     active_leg_weight_sum: float = Field(default=0.0)
 
 
+class PathNode(BaseModel):
+    """One step of a hit's descent path, or one entry of ``SearchResponse.index``
+    (ADR-0041). Mirrors server ``anhurpb.v1.PathNode``."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: int
+    type: str = ""
+    summary: str = ""
+
+
 class RelatedNode(BaseModel):
     """
     A bounded, summary-only neighbour of a search hit (ADR-0021
@@ -124,6 +135,10 @@ class RetrievalMeta(BaseModel):
     astar_weight: float = Field(default=0.0)
     entity_jaccard_enabled: bool = Field(default=False)
     entity_jaccard_weight: float = Field(default=0.0)
+    # ADR-0041: True when the descent ran AND added leaves. False is also the honest answer of a
+    # new server over a store with no pyramid, so it cannot detect an OLD server (which omits
+    # the key and decodes to the default False).
+    descend_used: bool = Field(default=False)
 
 
 class LegScoreSummary(BaseModel):
@@ -185,6 +200,9 @@ class SearchResult(BaseModel):
     # would erase "no neighbours" vs "didn't ask" in exactly the way this
     # codebase's own doc string above already condemns for other fields.
     related_nodes: Optional[List[RelatedNode]] = Field(default=None)
+    # ADR-0041: the index nodes above this hit, top first (at most 3). None = the server sent
+    # no ``path`` (descend was not requested, or the descent did not reach this hit).
+    path: Optional[List[PathNode]] = Field(default=None)
 
 
 class SearchResponse(BaseModel):
@@ -215,3 +233,6 @@ class SearchResponse(BaseModel):
     # ``SearchResult.related_nodes`` already applies — a default of ``[]``
     # would erase "the server never told us" into "no legs ran".
     leg_scores: Optional[List[LegScoreSummary]] = Field(default=None)
+    # ADR-0041: the index nodes the descent started from. None = no ``index`` key (descend not
+    # requested, or the store has no pyramid).
+    index: Optional[List[PathNode]] = Field(default=None)

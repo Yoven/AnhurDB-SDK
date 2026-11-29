@@ -43,6 +43,7 @@ from .record import (
 )
 from .search import (
     LegScoreSummary,
+    PathNode,
     RelatedNode,
     RetrievalMeta,
     SearchHitSignals,
@@ -61,6 +62,7 @@ __all__ = [
     "SearchResponse",
     "SearchHitSignals",
     "LegScoreSummary",
+    "PathNode",
     "RelatedNode",
     "RetrievalMeta",
     "CreateRequest",

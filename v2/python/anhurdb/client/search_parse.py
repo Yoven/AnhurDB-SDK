@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 
 from ..models import (
     LegScoreSummary,
+    PathNode,
     Record,
     RetrievalMeta,
     SearchResponse,
@@ -81,10 +82,15 @@ def _parse_search_response(data: Any) -> SearchResponse:
             for leg_summary in leg_scores_data
             if isinstance(leg_summary, dict)
         ]
+    index_data = data.get("index")
+    parsed_index = None
+    if isinstance(index_data, list):
+        parsed_index = [PathNode(**node) for node in index_data if isinstance(node, dict)]
     return SearchResponse(
         results=_parse_search_results(data),
         retrieval=RetrievalMeta(**retrieval_data) if retrieval_data else None,
         leg_scores=parsed_leg_scores,
+        index=parsed_index,
     )
 
 

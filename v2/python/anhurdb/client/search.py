@@ -53,6 +53,7 @@ class HybridSearchMixin:
         mode: str,
         semantic_timeout_ms: int,
         debug_signals: bool,
+        descend: bool = False,
     ) -> Dict[str, Any]:
         """Build the ``POST /api/v1/search`` body shared by ``search()`` and
         ``search_with_retrieval()`` — one place so the two request paths
@@ -106,6 +107,10 @@ class HybridSearchMixin:
             payload["semantic_timeout_ms"] = semantic_timeout_ms
         if debug_signals:
             payload["debug_signals"] = True
+        # ADR-0041: omit-unless-set, same discipline as the knobs above. A server that
+        # predates ADR-0041 ignores the unknown key and answers flat.
+        if descend:
+            payload["descend"] = True
         return payload
 
     async def search(
@@ -124,6 +129,7 @@ class HybridSearchMixin:
         mode: Optional[str] = None,
         semantic_timeout_ms: Optional[int] = None,
         debug_signals: bool = False,
+        descend: bool = False,
     ) -> List[SearchResult]:
         """Hybrid plane search via ``POST /api/v1/search``.
 
@@ -188,6 +194,13 @@ class HybridSearchMixin:
             semantic_timeout_ms:    ADR-0031 cap on the Embed+HNSW wait, in
                                     milliseconds. ``None``/``0`` = the server
                                     default (700 ms). Negative is rejected.
+            descend:                ADR-0041 opt-in: descend the memory pyramid. The server
+                                    ranks the index nodes (router/hub/document/consolidated),
+                                    expands the best to their leaves and ADDS them to the
+                                    ordinary candidates (a flat hit is never removed). Reached
+                                    hits carry ``.path``; ``search_with_retrieval`` also returns
+                                    ``.index`` and ``retrieval.descend_used``. A store with no
+                                    pyramid answers flat with ``descend_used=False``.
             debug_signals:          ADR-0031 opt-in for the per-hit
                                     ``SearchHitSignals`` block (13 fields) and,
                                     on ``search_with_retrieval``, the
@@ -230,6 +243,7 @@ class HybridSearchMixin:
             mode=resolved_mode,
             semantic_timeout_ms=resolved_semantic_timeout_ms,
             debug_signals=debug_signals,
+            descend=descend,
         )
         data = await self._connection.post("/api/v1/search", payload)
         enforce_search_mode_contract(
@@ -257,6 +271,7 @@ class HybridSearchMixin:
         mode: Optional[str] = None,
         semantic_timeout_ms: Optional[int] = None,
         debug_signals: bool = False,
+        descend: bool = False,
     ) -> SearchResponse:
         """Identical request to ``search()``, but returns the full envelope
         including the ADR-0012 ``retrieval`` block (which search arms ran,
@@ -292,6 +307,7 @@ class HybridSearchMixin:
             mode=resolved_mode,
             semantic_timeout_ms=resolved_semantic_timeout_ms,
             debug_signals=debug_signals,
+            descend=descend,
         )
         data = await self._connection.post("/api/v1/search", payload)
         enforce_search_mode_contract(
