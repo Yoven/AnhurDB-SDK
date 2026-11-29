@@ -182,6 +182,9 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 	if cfg.debugSignals {
 		payload["debug_signals"] = true
 	}
+	if cfg.descend {
+		payload["descend"] = true
+	}
 
 	respBytes, err := m.conn.PostRead(ctx, "/api/v1/search", payload)
 	if err != nil {
@@ -208,6 +211,7 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 		Results:   resp.Results,
 		Retrieval: resp.Retrieval,
 		LegScores: resp.LegScores,
+		Index:     resp.Index,
 	}
 	if outcome.Results == nil {
 		outcome.Results = []SearchResult{}

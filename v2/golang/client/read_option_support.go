@@ -52,6 +52,7 @@ func readOptionUses(cfg searchConfig) []readOptionUse {
 		{"WithSearchMode", cfg.searchMode != ""},
 		{"WithSemanticTimeoutMs", cfg.semanticTimeoutMs != 0},
 		{"WithDebugSignals", cfg.debugSignals},
+		{"WithDescend", cfg.descend},
 	}
 }
 

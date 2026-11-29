@@ -45,6 +45,9 @@ type SearchResult struct {
 	// an error: it means expand_related was false, or the walk found nothing
 	// within budget.
 	RelatedNodes []RelatedNode `json:"related_nodes,omitempty"`
+	// Path is the chain of index nodes above this hit, top first (at most 3), populated ONLY
+	// when the request set WithDescend() and the descent reached this hit (ADR-0041).
+	Path []PathNode `json:"path,omitempty"`
 }
 
 // SearchHitSignals is optional per-hit ablation debug mirroring server
@@ -129,6 +132,17 @@ type SearchOutcome struct {
 	// set WithDebugSignals() AND the server is new enough to honour it — see
 	// verifySearchKnobsHonoured, which warns when it was silently ignored.
 	LegScores []LegScoreSummary
+	// Index lists the index nodes (router/hub/document/consolidated) the descent started
+	// from (ADR-0041). Empty unless the request set WithDescend() and the store has a pyramid.
+	Index []PathNode
+}
+
+// PathNode is one step of a hit's descent path, or one entry of SearchOutcome.Index
+// (ADR-0041). Mirrors server anhurpb.v1.PathNode field-for-field.
+type PathNode struct {
+	ID      int64  `json:"id"`
+	Type    string `json:"type"`
+	Summary string `json:"summary"`
 }
 
 // RelatedNode is a bounded summary of one graph-connected node attached to a
@@ -166,6 +180,8 @@ type RetrievalMeta struct {
 	AStarWeight          float64 `json:"astar_weight"`
 	EntityJaccardEnabled bool    `json:"entity_jaccard_enabled"`
 	EntityJaccardWeight  float64 `json:"entity_jaccard_weight"`
+	// DescendUsed is true when the descent ran AND added leaves (ADR-0041).
+	DescendUsed bool `json:"descend_used"`
 }
 
 // searchResponse is the wire format returned by POST /api/v1/search:
@@ -180,4 +196,6 @@ type searchResponse struct {
 	// LegScores is a TOP-LEVEL sibling of "retrieval", not a field inside it —
 	// see the Junior Tip on LegScoreSummary for why the server puts it there.
 	LegScores []LegScoreSummary `json:"leg_scores,omitempty"`
+	// Index is the top-level `index` block of a descended search (ADR-0041).
+	Index []PathNode `json:"index,omitempty"`
 }

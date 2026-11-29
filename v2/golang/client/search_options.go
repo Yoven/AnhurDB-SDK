@@ -79,6 +79,8 @@ type searchConfig struct {
 	searchMode        string
 	semanticTimeoutMs int
 	debugSignals      bool
+	// descend asks for the descending search over the memory pyramid (ADR-0041).
+	descend bool
 }
 
 // applyReadOptions folds a variadic ReadOption slice into a searchConfig.
@@ -253,5 +255,23 @@ func WithSemanticTimeoutMs(semanticTimeoutMs int) SearchOption {
 func WithDebugSignals() SearchOption {
 	return func(cfg *searchConfig) {
 		cfg.debugSignals = true
+	}
+}
+
+// WithDescend asks the server to descend the memory pyramid (ADR-0041): it ranks the
+// INDEX nodes (router, hub, document, consolidated), expands the best of them to their
+// leaves and ADDS those leaves to the ordinary candidates; a hit of the flat search is
+// never removed. Reached hits carry SearchResult.Path, SearchOutcome.Index lists the index
+// nodes the descent started from, and RetrievalMeta.DescendUsed says whether anything was
+// added. A store without a pyramid answers like the flat search with DescendUsed=false,
+// never an error. Omitted (default) the wire payload does not carry "descend" at all.
+//
+// Junior Tip [an old server ignores it silently]: a server that predates ADR-0041 drops the
+// unknown key and answers flat. Unlike WithDebugSignals there is no cross-version guard,
+// because "descend_used=false" is ALSO the honest answer from a new server over a store with
+// no pyramid; the two cannot be told apart from the response.
+func WithDescend() SearchOption {
+	return func(cfg *searchConfig) {
+		cfg.descend = true
 	}
 }
