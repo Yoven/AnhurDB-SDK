@@ -55,6 +55,7 @@ class AnhurClientAPIError(AnhurError):
         detail: str = "",
         error_type: str = "",
         body: str = "",
+        retry_after: Optional[float] = None,
     ):
         prefix = f"Client API error (HTTP {status_code}) on {method} {path}: "
         if code and detail:
@@ -72,6 +73,9 @@ class AnhurClientAPIError(AnhurError):
         self.method = method
         self.path = path
         self.body = body
+        # Retry-After in whole seconds (None when absent or not a non-negative
+        # integer). The export surface answers 503 export_busy with 60.
+        self.retry_after = retry_after
         if code in _HARD_CEILING_CODES:
             self.retryable = False
 
@@ -81,7 +85,9 @@ class AnhurClientAPIError(AnhurError):
         return self.error_type == "not_leader"
 
     @classmethod
-    def from_body(cls, status_code: int, method: str, path: str, body_text: str) -> "AnhurClientAPIError":
+    def from_body(
+        cls, status_code: int, method: str, path: str, body_text: str, retry_after: Optional[float] = None
+    ) -> "AnhurClientAPIError":
         """Decode ``{"error","detail","error_type"}`` when the body is a JSON
         object (whatever its Content-Type — ClientKeyOnly answers text/plain
         with a JSON body); otherwise keep a bounded excerpt."""
@@ -92,8 +98,22 @@ class AnhurClientAPIError(AnhurError):
                 code=envelope.code,
                 detail=envelope.detail,
                 error_type=envelope.error_type,
+                retry_after=retry_after,
             )
-        return cls(status_code, method, path, body=body_text.strip()[:_EXCERPT_CHARACTERS])
+        return cls(status_code, method, path, body=body_text.strip()[:_EXCERPT_CHARACTERS], retry_after=retry_after)
+
+
+def parse_retry_after(header_value: Optional[str]) -> Optional[float]:
+    """Read the delta-seconds form of ``Retry-After``.
+
+    Junior Tip [why only delta-seconds]: RFC 9110 also allows an HTTP-date, but
+    AnhurDB only writes whole seconds, and an absolute date would make the value
+    depend on the caller's clock. Anything else reads as "no hint" (None)
+    rather than guessing a wait."""
+    text = (header_value or "").strip()
+    if not text.isascii() or not text.isdigit():
+        return None
+    return float(int(text))
 
 
 class AnhurClientAPIResponseError(AnhurError):

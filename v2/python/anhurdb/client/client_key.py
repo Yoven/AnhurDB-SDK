@@ -28,7 +28,7 @@ from .client_key_errors import (
     require_tenant_id,
     unexpected_response,
 )
-from .client_key_transport import ClientKeyTransport
+from .client_key_export import ClientKeyExport
 from .client_key_types import (
     AgentProfile,
     ChildClient,
@@ -60,7 +60,7 @@ def _child_from(summary: Any, require_canonical_id: bool) -> ChildClient:
     )
 
 
-class ClientAPI(ClientKeyTransport):
+class ClientAPI(ClientKeyExport):
     """Client-key operations. Use as ``async with ClientAPI(key, url=...)``.
 
     Every method sends at most ONE request and never retries. Refusals raise

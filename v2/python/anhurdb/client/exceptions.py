@@ -108,6 +108,13 @@ class AnhurUploadWaitTimeout(AnhurError):
     pass
 
 
+class AnhurExportWaitTimeout(AnhurError):
+    """Raised by ``wait_for_export`` when the job did not reach a terminal
+    status within the timeout. Parity: Go ``ErrExportWaitTimeout`` /
+    TypeScript ``AnhurExportWaitTimeout``."""
+    pass
+
+
 class AnhurSessionRecordLimitError(AnhurQueryError):
     """Raised when AnhurDB refuses a write because the target session already
     holds its maximum number of records (ADR-0033). Parity: Go

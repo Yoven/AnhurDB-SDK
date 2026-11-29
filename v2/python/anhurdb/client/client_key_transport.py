@@ -26,7 +26,7 @@ import aiohttp
 
 from ..version import USER_AGENT
 from .connection_guards import MAX_RESPONSE_SIZE, read_capped_body, validate_header_value
-from .client_key_errors import AnhurClientAPIError, unexpected_response
+from .client_key_errors import AnhurClientAPIError, parse_retry_after, unexpected_response
 from .exceptions import AnhurConnectionError, AnhurError
 
 
@@ -84,7 +84,10 @@ class ClientKeyTransport:
                 raw_body = await read_capped_body(response, MAX_RESPONSE_SIZE)
                 body_text = raw_body.decode("utf-8", errors="replace")
                 if not 200 <= response.status < 300:
-                    raise AnhurClientAPIError.from_body(response.status, method, path, body_text)
+                    raise AnhurClientAPIError.from_body(
+                        response.status, method, path, body_text,
+                        retry_after=parse_retry_after(response.headers.get("Retry-After")),
+                    )
         except asyncio.TimeoutError as exc:
             raise AnhurConnectionError(
                 "request timed out (the server may still have processed it)",

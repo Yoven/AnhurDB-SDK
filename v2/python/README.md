@@ -436,6 +436,40 @@ follows the status; `child_limit`/`tenant_limit` are hard caps
 child impersonate without scope, negative TTL, `max_rpm < 1`) raise
 `AnhurQueryError` (400) before any request.
 
+## Client export (own your data — `/api/v1/client/export`)
+
+Needs a client key with scope `admin`. Two formats: the portable package
+(age-encrypted to your recipients, or explicit `plaintext`) and the **edge**
+format, sealed with a secret `edge_key` (16..256 bytes; excludes recipients and
+plaintext).
+
+```python
+from anhurdb import ClientAPI, ExportRequest
+
+async with ClientAPI(client_key) as api:
+    job_id = await api.create_export(ExportRequest(scope="client", recipients=["age1..."]))
+    # edge: ExportRequest(scope="tenant", tenant_id="geral", edge_key=edge_key)
+    status = await api.wait_for_export(job_id, interval=5, timeout=1800)
+    if status.status == "succeeded":
+        # Streams to out.anhur.partial, renamed on success; call again to resume after a cut.
+        await api.download_export(job_id, "out.anhur")
+```
+
+| Method | Route |
+|---|---|
+| `create_export(request)` → job id | `POST /api/v1/client/export` |
+| `export_status(job_id)` | `GET /api/v1/client/export/{job_id}` |
+| `download_export(job_id, path)` | `GET /api/v1/client/export/{job_id}/download` (Range resume) |
+| `wait_for_export(job_id, interval, timeout)` | polling over `export_status` (failed/expired are returned; timeout = `AnhurExportWaitTimeout`) |
+
+Refusals are `AnhurClientAPIError` (`code`: `recipient_required`,
+`invalid_recipient`, `invalid_edge_key`, `edge_key_exclusive`,
+`admin_scope_required`, `tenant_not_found`, `export_in_progress` 409,
+`export_expired` 410, `export_busy` 503 with `retry_after`,
+`insufficient_storage` 507). The edge key is excluded from `repr` and is never
+part of an exception text. `manifest_sha256` is the hash of `MANIFEST.json`
+inside the package — verify it after decrypting, not against the downloaded file.
+
 ## Error Handling
 
 ```python
