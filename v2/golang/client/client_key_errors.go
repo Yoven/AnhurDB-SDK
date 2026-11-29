@@ -12,6 +12,9 @@ package client
 import (
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+	"time"
 )
 
 var (
@@ -60,6 +63,24 @@ type ClientAPIError struct {
 	Path   string
 	// Body is the raw body excerpt (≤500 characters), for non-JSON answers.
 	Body string
+	// RetryAfter is the Retry-After header of the answer in whole seconds
+	// (0 when absent or not a non-negative integer). The export surface
+	// answers 503 export_busy with Retry-After: 60.
+	RetryAfter time.Duration
+}
+
+// parseRetryAfter reads the delta-seconds form of Retry-After.
+//
+// Junior Tip [why only delta-seconds]: RFC 9110 also allows an HTTP-date, but
+// AnhurDB only ever writes whole seconds, and an absolute date would make the
+// value depend on the caller's clock. Anything else reads as "no hint" (0)
+// rather than guessing a wait.
+func parseRetryAfter(headerValue string) time.Duration {
+	seconds, parseError := strconv.ParseInt(strings.TrimSpace(headerValue), 10, 32)
+	if parseError != nil || seconds < 0 {
+		return 0
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 // Error is the cross-SDK message.

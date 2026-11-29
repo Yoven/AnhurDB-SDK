@@ -79,7 +79,9 @@ func (api *ClientAPI) send(ctx context.Context, method, path string, requestBody
 	if httpResponse.StatusCode >= 200 && httpResponse.StatusCode < 300 {
 		return responseBody, nil
 	}
-	return nil, clientAPIErrorFromBody(httpResponse.StatusCode, method, path, responseBody)
+	refusal := clientAPIErrorFromBody(httpResponse.StatusCode, method, path, responseBody)
+	refusal.RetryAfter = parseRetryAfter(httpResponse.Header.Get("Retry-After"))
+	return nil, refusal
 }
 
 // clientAPIErrorFromBody decodes {"error","detail","error_type"} when the body

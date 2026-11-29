@@ -406,6 +406,40 @@ non-canonical child id, unknown scope, child impersonate without scope,
 fractional TTL, `max_rpm < 1`) are refused locally with a 400 `*APIError`
 before any request.
 
+### Client export (own your data — `/api/v1/client/export`)
+
+Needs a client key with scope `admin`. Two formats: the portable package
+(age-encrypted to your recipients, or explicit `Plaintext`) and the **edge**
+format, sealed with a secret `EdgeKey` (16..256 bytes; excludes recipients and
+plaintext).
+
+```go
+api := client.NewClientAPI(clientKey)
+jobID, err := api.CreateExport(ctx, client.ExportRequest{
+    Scope: client.ExportScopeClient, Recipients: []string{"age1..."},
+}) // edge: client.ExportRequest{Scope: client.ExportScopeTenant, TenantID: "geral", EdgeKey: edgeKey}
+status, err := api.WaitForExport(ctx, jobID, client.WaitExportOptions{Interval: 5 * time.Second})
+if status.Status == client.ExportStatusSucceeded {
+    // Streams to out.anhur.partial, renamed on success; call again to resume after a cut.
+    _, err = api.DownloadExport(ctx, jobID, "out.anhur")
+}
+```
+
+| Method | Route |
+|---|---|
+| `CreateExport(ctx, req)` → job id | `POST /api/v1/client/export` |
+| `ExportStatus(ctx, jobID)` | `GET /api/v1/client/export/{job_id}` |
+| `DownloadExport(ctx, jobID, path)` | `GET /api/v1/client/export/{job_id}/download` (Range resume) |
+| `WaitForExport(ctx, jobID, opts)` | polling over `ExportStatus` (failed/expired are returned, timeout = `ErrExportWaitTimeout`) |
+
+Refusals are `*client.ClientAPIError` (`Code`: `recipient_required`,
+`invalid_recipient`, `invalid_edge_key`, `edge_key_exclusive`,
+`admin_scope_required`, `tenant_not_found`, `export_in_progress` 409,
+`export_expired` 410, `export_busy` 503 with `RetryAfter`, `insufficient_storage`
+507). The edge key is hidden from `fmt`, `%#v` and `slog` and is never part of an
+error text. `manifest_sha256` is the hash of `MANIFEST.json` inside the package —
+verify it after decrypting, not against the downloaded file.
+
 ## Error Handling
 
 ```go

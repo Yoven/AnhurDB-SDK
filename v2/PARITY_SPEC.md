@@ -128,6 +128,37 @@ Identical behaviour in the three:
 - Not covered: `GET /api/v1/client/impersonations` (exists on the server, not in
   this surface yet).
 
+## Client export (AnhurDB ADR-0038, unreleased — 2026-11-29)
+
+Four methods on the client-key handle (`ClientAPI`), client key with scope `admin`.
+Contract: AnhurDB `docs/API_CLIENT_EXPORT.md`; the edge format (`format:"edge"` +
+`edge_key`) is newer than that document.
+
+| Operation | Go / Python / TypeScript | HTTP route |
+|---|---|---|
+| create_export | `CreateExport` / `create_export` / `createExport` | `POST /api/v1/client/export` → 202 `{"job_id"}`, returned as the id string |
+| export_status | `ExportStatus` / `export_status` / `exportStatus` | `GET /api/v1/client/export/{job_id}` |
+| download_export | `DownloadExport` / `download_export` / `downloadExport` | `GET /api/v1/client/export/{job_id}/download` — streamed to `<dest>.partial`, renamed when the size matches; `Range: bytes=N-` when the partial exists |
+| wait_for_export | `WaitForExport` / `wait_for_export` / `waitForExport` | polling over export_status (default interval 5 s, timeout 30 min; failed/expired are returned, not raised) |
+
+- **Wire.** Package: `scope`, `tenant_id` (tenant scope), `recipients`, `plaintext`
+  only when set, and **no** `format`. Edge: `scope`, `tenant_id`, `format:"edge"`,
+  `edge_key`, nothing else. An `edge_key` alone implies the edge format.
+- **Local refusals** (400, `INVALID_PARAM: client API: `, no request): scope outside
+  `client|tenant`; tenant scope without `tenant_id`; client scope with one; edge key
+  not 16..256 UTF-8 bytes; edge with recipients or plaintext; edge key with an
+  explicit package format; edge format without a key; empty job id / destination.
+  The server stays authoritative (recipients are not checked locally).
+- **Secret.** `edge_key` is never in an error text (server echoes are redacted), a
+  repr/String/log value, or a validation message (lengths only).
+- **Errors.** `ClientAPIError` / `AnhurClientAPIError` gain `RetryAfter` /
+  `retry_after` / `retryAfterSeconds` (whole seconds of `Retry-After`, 0/None when absent).
+  Wait timeout: `ErrExportWaitTimeout` / `AnhurExportWaitTimeout`.
+- **Download.** 200 to a Range request rewrites the partial file; 416 promotes a
+  complete partial file or discards a stale one and restarts once; a short body is
+  an error and keeps the partial file as the resume point. The SDK does not
+  verify `manifest_sha256` (it hashes MANIFEST.json inside the package).
+
 ## 401/403 on data routes keep the server's reason (unreleased — 2026-11-21)
 
 Before: every 401/403 collapsed into a bare auth error (Go `ErrUnauthorized`
