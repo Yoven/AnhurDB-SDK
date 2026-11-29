@@ -50,6 +50,7 @@ export type {
 export type {
   LegScoreSummary,
   RelatedNode,
+  PathNode,
   RetrievalMeta,
   SearchHitSignals,
   SearchResult,

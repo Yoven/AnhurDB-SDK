@@ -157,6 +157,7 @@ export abstract class MemorySearchApi {
       results: nestSearchResults(data.results),
       retrieval: data.retrieval,
       legScores: data.leg_scores,
+      index: data.index,
     };
   }
 

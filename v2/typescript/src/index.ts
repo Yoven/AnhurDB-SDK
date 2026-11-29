@@ -57,6 +57,7 @@ export type {
   SearchResult,
   SearchHitSignals,
   RelatedNode,
+  PathNode,
   RetrievalMeta,
   // ADR-0031 search controls and signals
   SearchMode,

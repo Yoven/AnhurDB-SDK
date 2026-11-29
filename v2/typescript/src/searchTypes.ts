@@ -125,6 +125,16 @@ export interface SearchOptions {
    * default because it costs the server extra bookkeeping per leg.
    */
   debugSignals?: boolean;
+  /**
+   * ADR-0041: descend the memory pyramid. The server ranks the INDEX nodes (router, hub,
+   * document, consolidated), expands the best to their leaves and ADDS those leaves to the
+   * ordinary candidates; a hit of the flat search is never removed. Reached hits carry
+   * `path`, {@link SearchWithRetrievalResult.index} lists the starting nodes and
+   * `retrieval.descend_used` says whether anything was added. A store with no pyramid answers
+   * flat with `descend_used` false, never an error. Omitted from the wire unless `true`; an
+   * older server ignores it silently.
+   */
+  descend?: boolean;
 }
 
 /**
@@ -166,5 +176,7 @@ export interface SearchPayload {
   semantic_timeout_ms?: number;
   /** ADR-0031. Omitido quando `false`/`undefined` — mesma disciplina falsy-omit. */
   debug_signals?: boolean;
+  /** ADR-0041. Omitted when `false`/`undefined` — same falsy-omit discipline. */
+  descend?: boolean;
 }
 

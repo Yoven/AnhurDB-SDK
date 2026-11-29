@@ -71,6 +71,11 @@ export interface SearchResult {
    * `related_ids`/`main_ids`.
    */
   related_nodes?: RelatedNode[];
+  /**
+   * ADR-0041: the index nodes above this hit, top first (at most 3). Present ONLY when the
+   * request set {@link SearchOptions.descend} and the descent reached this hit.
+   */
+  path?: PathNode[];
 }
 
 /**
@@ -103,6 +108,16 @@ export interface TypeListingResult {
  * `model.RelatedNode` in `AnhurDB/server/model/record.go` and
  * AnhurCore's `RelatedNode` proto message field-for-field.
  */
+/**
+ * One step of a hit's descent path, or one entry of the response `index` block
+ * (ADR-0041). Mirrors server `anhurpb.v1.PathNode` field-for-field.
+ */
+export interface PathNode {
+  id: number;
+  type: string;
+  summary: string;
+}
+
 export interface RelatedNode {
   id: number;
   type: string;
@@ -218,6 +233,12 @@ export interface RetrievalMeta {
   astar_weight: number;
   entity_jaccard_enabled: boolean;
   entity_jaccard_weight: number;
+  /**
+   * ADR-0041: `true` when the descent ran AND added leaves. A new server over a store with no
+   * pyramid also says `false`/omits it, so this cannot detect an OLD server (which ignores
+   * `descend` silently).
+   */
+  descend_used?: boolean;
 }
 
 /**
@@ -241,4 +262,9 @@ export interface SearchWithRetrievalResult {
    * {@link SearchOptions.debugSignals} was set AND the server supports it.
    */
   legScores?: LegScoreSummary[];
+  /**
+   * ADR-0041: the index nodes the descent started from (top-level `index`). `undefined`
+   * unless the request set {@link SearchOptions.descend} and the store has a pyramid.
+   */
+  index?: PathNode[];
 }

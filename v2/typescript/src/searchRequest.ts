@@ -35,6 +35,7 @@ import type {
 } from "./searchTypes.js";
 import type {
   LegScoreSummary,
+  PathNode,
   RelatedNode,
   RetrievalMeta,
   SearchHitSignals,
@@ -48,6 +49,7 @@ export interface RawSearchHit {
   scope?: string;
   signals?: SearchHitSignals;
   related_nodes?: RelatedNode[];
+  path?: PathNode[];
 }
 
 /**
@@ -62,6 +64,7 @@ export interface RawSearchResponse {
   results?: RawSearchHit[];
   retrieval?: RetrievalMeta;
   leg_scores?: LegScoreSummary[];
+  index?: PathNode[];
 }
 
 /**
@@ -143,6 +146,9 @@ export function buildSearchPayload(
   if (options?.debugSignals) {
     payload.debug_signals = true;
   }
+  if (options?.descend) {
+    payload.descend = true;
+  }
   return payload;
 }
 
@@ -168,5 +174,6 @@ export function nestSearchResults(results?: RawSearchHit[]): SearchResult[] {
     ...(rawHit.scope !== undefined ? { scope: rawHit.scope } : {}),
     ...(rawHit.signals !== undefined ? { signals: rawHit.signals } : {}),
     ...(rawHit.related_nodes !== undefined ? { related_nodes: rawHit.related_nodes } : {}),
+    ...(rawHit.path !== undefined ? { path: rawHit.path } : {}),
   }));
 }
