@@ -510,6 +510,43 @@ tenant `*`, non-canonical child id, unknown scope, child impersonate without
 scope, non-integer or negative TTL, `maxRpm < 1`) throw `AnhurQueryError`
 (400) before any request.
 
+## Client export (own your data — `/api/v1/client/export`)
+
+Needs a client key with scope `admin`. Two formats: the portable package
+(age-encrypted to your recipients, or explicit `plaintext`) and the **edge**
+format, sealed with a secret `edgeKey` (16..256 bytes; excludes recipients and
+plaintext).
+
+```ts
+import { ClientAPI, newExportRequest } from "anhurdb";
+
+const api = new ClientAPI({ clientKey });
+const jobId = await api.createExport({ scope: "client", recipients: ["age1..."] });
+// edge: newExportRequest({ scope: "tenant", tenantId: "geral", edgeKey })
+const status = await api.waitForExport(jobId, { intervalMs: 5000, timeoutMs: 30 * 60_000 });
+if (status.status === "succeeded") {
+  // Streams to out.anhur.partial, renamed on success; call again to resume after a cut.
+  await api.downloadExport(jobId, "out.anhur");
+}
+```
+
+| Method | Route |
+|---|---|
+| `createExport(request)` → job id | `POST /api/v1/client/export` |
+| `exportStatus(jobId)` | `GET /api/v1/client/export/{job_id}` |
+| `downloadExport(jobId, path)` | `GET /api/v1/client/export/{job_id}/download` (Range resume) |
+| `waitForExport(jobId, options)` | polling over `exportStatus` (failed/expired are returned; timeout = `AnhurExportWaitTimeout`) |
+
+Refusals are `AnhurClientAPIError` (`code`: `recipient_required`,
+`invalid_recipient`, `invalid_edge_key`, `edge_key_exclusive`,
+`admin_scope_required`, `tenant_not_found`, `export_in_progress` 409,
+`export_expired` 410, `export_busy` 503 with `retryAfterSeconds`,
+`insufficient_storage` 507). The edge key is never part of an error text;
+`newExportRequest` also keeps it out of `console.log` and `JSON.stringify`
+(a plain object literal cannot). `manifest_sha256` is the hash of `MANIFEST.json`
+inside the package — verify it after decrypting, not against the downloaded file.
+Node only (the download writes to disk).
+
 ## Error Handling
 
 ```typescript

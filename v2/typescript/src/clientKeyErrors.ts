@@ -46,12 +46,15 @@ export class AnhurClientAPIError extends AnhurError {
   readonly method: string;
   readonly path: string;
   readonly body: string;
+  /** `Retry-After` in whole seconds; `undefined` when absent or not a
+   * non-negative integer. The export surface answers 503 `export_busy` with 60. */
+  readonly retryAfterSeconds?: number;
 
   constructor(
     statusCode: number,
     method: string,
     path: string,
-    fields: { code?: string; detail?: string; errorType?: string; body?: string },
+    fields: { code?: string; detail?: string; errorType?: string; body?: string; retryAfterSeconds?: number },
   ) {
     const code = fields.code ?? "";
     const detail = fields.detail ?? "";
@@ -70,6 +73,7 @@ export class AnhurClientAPIError extends AnhurError {
     this.method = method;
     this.path = path;
     this.body = body;
+    this.retryAfterSeconds = fields.retryAfterSeconds;
     // `retryable` is set by AnhurError from the status; only the caps differ.
     if (HARD_CEILING_CODES.has(code)) (this as { retryable: boolean }).retryable = false;
   }
@@ -82,13 +86,33 @@ export class AnhurClientAPIError extends AnhurError {
   /** Decode `{"error","detail","error_type"}` when the body is a JSON object
    * (whatever its Content-Type — ClientKeyOnly answers text/plain with a JSON
    * body); otherwise keep a bounded excerpt. */
-  static fromBody(statusCode: number, method: string, path: string, bodyText: string): AnhurClientAPIError {
+  static fromBody(
+    statusCode: number,
+    method: string,
+    path: string,
+    bodyText: string,
+    retryAfterSeconds?: number,
+  ): AnhurClientAPIError {
     const envelope = decodeErrorEnvelope(bodyText);
-    if (envelope !== null) return new AnhurClientAPIError(statusCode, method, path, envelope);
+    if (envelope !== null) return new AnhurClientAPIError(statusCode, method, path, { ...envelope, retryAfterSeconds });
     return new AnhurClientAPIError(statusCode, method, path, {
       body: bodyText.trim().slice(0, EXCERPT_CHARACTERS),
+      retryAfterSeconds,
     });
   }
+}
+
+/**
+ * Read the delta-seconds form of `Retry-After`.
+ *
+ * Junior Tip [why only delta-seconds]: RFC 9110 also allows an HTTP-date, but
+ * AnhurDB only writes whole seconds, and an absolute date would make the value
+ * depend on the caller's clock. Anything else reads as "no hint" (undefined)
+ * rather than guessing a wait.
+ */
+export function parseRetryAfter(headerValue: string | null | undefined): number | undefined {
+  const text = (headerValue ?? "").trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : undefined;
 }
 
 /** A 2xx answer the SDK refuses to hand over (kind `server`, not retryable).

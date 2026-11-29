@@ -27,7 +27,8 @@ import {
   requireTenantId,
   unexpectedResponse,
 } from "./clientKeyErrors.js";
-import { ClientKeyTransport, type JsonObject } from "./clientKeyTransport.js";
+import { ClientKeyExport } from "./clientKeyExport.js";
+import type { JsonObject } from "./clientKeyTransport.js";
 import {
   scopeRank,
   type ChildClient,
@@ -61,7 +62,7 @@ function childFrom(summary: JsonObject): ChildClient {
 /** Client-key operations. Every method sends at most ONE request and never
  * retries. Refusals throw `AnhurClientAPIError` (`code` = server `body.error`);
  * inputs that can never succeed throw `AnhurQueryError` (400) before any request. */
-export class ClientAPI extends ClientKeyTransport {
+export class ClientAPI extends ClientKeyExport {
   // ── Children ─────────────────────────────────────────────────────────
 
   /** Create the caller's child for `externalRef` or confirm it. Idempotent per

@@ -172,6 +172,26 @@ export type {
   RevokeResult,
 } from "./clientKeyTypes.js";
 export { AnhurClientAPIError, AnhurClientAPIResponseError } from "./clientKeyErrors.js";
+// Client export (ADR-0038): package and edge formats. Parity: Go
+// CreateExport/ExportStatus/DownloadExport/WaitForExport, Python create_export & co.
+export {
+  EXPORT_STATUS_QUEUED,
+  EXPORT_STATUS_RUNNING,
+  EXPORT_STATUS_SUCCEEDED,
+  EXPORT_STATUS_FAILED,
+  EXPORT_STATUS_EXPIRED,
+  isExportTerminal,
+  newExportRequest,
+} from "./clientKeyExportTypes.js";
+export type {
+  ExportDownload,
+  ExportFormat,
+  ExportJobStatus,
+  ExportRequest,
+  ExportScope,
+  WaitExportOptions,
+} from "./clientKeyExportTypes.js";
+export { AnhurExportWaitTimeout } from "./errors.js";
 // Typed 401/403 refusal carrying the server's code (extends AnhurAuthError).
 export {
   AnhurAuthRefusedError,

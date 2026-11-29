@@ -24,7 +24,7 @@ import { MAX_RESPONSE_SIZE } from "./clientResponse.js";
 import { validateHeaderValue } from "./clientHeaders.js";
 import { USER_AGENT } from "./version.js";
 import { DEFAULT_CLOUD_URL } from "./memory.js";
-import { AnhurClientAPIError, unexpectedResponse } from "./clientKeyErrors.js";
+import { AnhurClientAPIError, parseRetryAfter, unexpectedResponse } from "./clientKeyErrors.js";
 import type { ClientAPIOptions } from "./clientKeyTypes.js";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -35,8 +35,8 @@ export type JsonObject = Record<string, unknown>;
 /** Holds the client key and sends one request at a time (stateless, safe to share). */
 export class ClientKeyTransport {
   readonly baseUrl: string;
-  private readonly clientKey: string;
-  private readonly timeoutMs: number;
+  protected readonly clientKey: string;
+  protected readonly timeoutMs: number;
 
   constructor(options: ClientAPIOptions) {
     if (!options?.clientKey) throw new Error("clientKey is required.");
@@ -83,7 +83,9 @@ export class ClientKeyTransport {
       throw new AnhurError(`Response exceeds maximum size (${MAX_RESPONSE_SIZE / (1024 * 1024)} MB)`);
     }
     if (!response.ok) {
-      throw AnhurClientAPIError.fromBody(response.status, method, path, bodyText);
+      throw AnhurClientAPIError.fromBody(
+        response.status, method, path, bodyText, parseRetryAfter(response.headers.get("Retry-After")),
+      );
     }
     let parsed: unknown = null;
     try {

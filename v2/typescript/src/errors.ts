@@ -130,6 +130,16 @@ export class AnhurUploadWaitTimeout extends AnhurError {
   }
 }
 
+/** Raised by `waitForExport` when the job did not reach a terminal status
+ * within the timeout. Parity: Go `ErrExportWaitTimeout` / Python
+ * `AnhurExportWaitTimeout`. */
+export class AnhurExportWaitTimeout extends AnhurError {
+  constructor(message: string) {
+    super(message);
+    this.name = "AnhurExportWaitTimeout";
+  }
+}
+
 /** Raised when AnhurDB refuses a write because the target session already
  * holds its maximum number of records (ADR-0033). Parity: Go
  * `*SessionRecordLimitError` / `ErrSessionRecordLimit`, Python
