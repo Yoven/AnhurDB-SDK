@@ -44,66 +44,124 @@ type staleFile struct {
 const maxFileRefHashBytesPerRun = 64 << 20
 
 // fileRefCheckRun is the state one hook run shares across every ref it evaluates: the
-// directories this session works in (the only places a stored Root may point at), the
+// directory this session works in (the only place a stored Root may point at), the
 // hashes already computed (one file named by many refs is read once) and how many bytes
 // may still be hashed.
 type fileRefCheckRun struct {
-	workingDirectories []string          // cleaned; the hook's cwd as given and with symlinks resolved
-	homeDirectory      string            // cleaned; "" when unknown
-	hashByPath         map[string]string // absolute path -> lowercase hex sha256
-	remainingBytes     int64
+	// lexicalAnchors are the working directory as Claude Code gave it and with symlinks
+	// resolved, both cleaned. Empty = no root is trusted.
+	lexicalAnchors []string
+	// resolvedAnchor is the working directory with symlinks resolved ("" with no anchor).
+	resolvedAnchor string
+	// homeDirectories are the home directory as reported and resolved; never a root.
+	homeDirectories []string
+	hashByPath      map[string]string // absolute path -> lowercase hex sha256
+	remainingBytes  int64
 }
 
-// newFileRefCheckRun starts a run anchored at the session's working directory. An empty
-// or relative workingDirectory yields a run that trusts no root: every ref is
-// unverifiable, which is the safe answer when we do not know where the session works.
+// isFilesystemRoot reports whether a cleaned absolute path has no parent ("/").
+func isFilesystemRoot(cleanPath string) bool {
+	return filepath.Dir(cleanPath) == cleanPath
+}
+
+// isHomeDirectory reports whether a cleaned path is the user's home directory.
+func (checkRun *fileRefCheckRun) isHomeDirectory(cleanPath string) bool {
+	for _, homeDirectory := range checkRun.homeDirectories {
+		if cleanPath == homeDirectory {
+			return true
+		}
+	}
+	return false
+}
+
+// newFileRefCheckRun starts a run anchored at the session's working directory.
+//
+// Junior Tip [some working directories anchor NOTHING]: an empty or relative cwd means
+// we do not know where the session works. A cwd of "/" or of the home directory means
+// "everything is below it" — ~/.ssh, ~/.aws, every other project — so "the root is below
+// the cwd" would prove nothing there. In all three cases the run trusts no root and every
+// ref is unverifiable: silent, never wrong.
 func newFileRefCheckRun(workingDirectory string) *fileRefCheckRun {
 	checkRun := &fileRefCheckRun{hashByPath: map[string]string{}, remainingBytes: maxFileRefHashBytesPerRun}
 	if userHome, homeError := os.UserHomeDir(); homeError == nil && filepath.IsAbs(userHome) {
-		checkRun.homeDirectory = filepath.Clean(userHome)
+		cleanHome := filepath.Clean(userHome)
+		checkRun.homeDirectories = append(checkRun.homeDirectories, cleanHome)
+		if resolvedHome, resolveError := filepath.EvalSymlinks(cleanHome); resolveError == nil && resolvedHome != cleanHome {
+			checkRun.homeDirectories = append(checkRun.homeDirectories, resolvedHome)
+		}
 	}
 	if !filepath.IsAbs(workingDirectory) {
 		return checkRun
 	}
 	cleanWorkingDirectory := filepath.Clean(workingDirectory)
-	checkRun.workingDirectories = append(checkRun.workingDirectories, cleanWorkingDirectory)
 	// The cwd comes from Claude Code, not from stored data, so resolving it is safe.
-	if resolvedDirectory, resolveError := filepath.EvalSymlinks(cleanWorkingDirectory); resolveError == nil &&
-		resolvedDirectory != cleanWorkingDirectory {
-		checkRun.workingDirectories = append(checkRun.workingDirectories, resolvedDirectory)
+	resolvedWorkingDirectory, resolveError := filepath.EvalSymlinks(cleanWorkingDirectory)
+	if resolveError != nil {
+		return checkRun
+	}
+	for _, anchorCandidate := range []string{cleanWorkingDirectory, resolvedWorkingDirectory} {
+		if isFilesystemRoot(anchorCandidate) || checkRun.isHomeDirectory(anchorCandidate) {
+			return checkRun
+		}
+	}
+	checkRun.resolvedAnchor = resolvedWorkingDirectory
+	checkRun.lexicalAnchors = []string{cleanWorkingDirectory}
+	if resolvedWorkingDirectory != cleanWorkingDirectory {
+		checkRun.lexicalAnchors = append(checkRun.lexicalAnchors, resolvedWorkingDirectory)
 	}
 	return checkRun
 }
 
-// trustsRoot decides, WITHOUT touching the stored path, whether a ref's Root is a place
-// this session may look at. cleanRoot must be cleaned and absolute.
+// isLexicallyTiedToAnchor is gate 1 of trustsRoot: by path TEXT alone, is cleanRoot at,
+// below or above the working directory? It performs no disk access, and that is its whole
+// purpose — a "no" here is what keeps a stored /net/host/share from ever being stat'ed.
+func (checkRun *fileRefCheckRun) isLexicallyTiedToAnchor(cleanRoot string) bool {
+	for _, lexicalAnchor := range checkRun.lexicalAnchors {
+		if cleanRoot == lexicalAnchor || isStrictlyInside(lexicalAnchor, cleanRoot) || isStrictlyInside(cleanRoot, lexicalAnchor) {
+			return true
+		}
+	}
+	return false
+}
+
+// trustsRoot decides whether a ref's Root is a place this session may look at.
+// cleanRoot must be cleaned and absolute.
 //
-// Junior Tip [the stored Root is attacker-controlled — security review 2026-12-02]: Root
+// Junior Tip [the stored Root is attacker-controlled — security reviews 2026-12-02]: Root
 // comes from the tenant. If any absolute Root were accepted, a stored ref
 // {root:"/etc", path:"shadow"} would make this hook stat and hash files anywhere, and
 // the resulting "removed"/"differs" note is an oracle for their existence and content;
 // a Root under /net or another automount point would even make the stat reach out over
 // the network. So a Root is used only when it is tied to the directory the session is
 // ALREADY working in: (a) the working directory itself or something below it, or (b) a
-// repository (it holds .git) that contains the working directory. Case (b) stats only
-// an ANCESTOR of the trusted cwd, never an arbitrary stored path. "/" and the home
-// directory are never roots: they contain everything, so "contains the cwd" proves
-// nothing about them.
+// repository (it holds .git) that contains the working directory.
+//
+// Junior Tip [two gates, in this order]: gate 1 is TEXT only — a Root that is not
+// lexically at, below or above the working directory is refused without the disk ever
+// being touched for it (that is what keeps /net/... from being stat'ed). Gate 2 repeats
+// the test on the RESOLVED paths, because the text can lie: "<cwd>/link" is lexically
+// below the cwd, but if "link" is a symlink to /etc the real directory is outside.
+// Gate 2 may only run after gate 1, since resolving is itself a disk access.
 //
 // The price: a memory about ANOTHER project, recalled from here, is unverifiable instead
 // of checked. That is the right side to err on — unverifiable is silent, not wrong.
 func (checkRun *fileRefCheckRun) trustsRoot(cleanRoot string) bool {
-	if filepath.Dir(cleanRoot) == cleanRoot || (checkRun.homeDirectory != "" && cleanRoot == checkRun.homeDirectory) {
+	if checkRun.resolvedAnchor == "" || isFilesystemRoot(cleanRoot) || checkRun.isHomeDirectory(cleanRoot) {
 		return false
 	}
-	for _, workingDirectory := range checkRun.workingDirectories {
-		if cleanRoot == workingDirectory || isStrictlyInside(workingDirectory, cleanRoot) {
+	if !checkRun.isLexicallyTiedToAnchor(cleanRoot) {
+		return false
+	}
+	resolvedRoot, resolveError := filepath.EvalSymlinks(cleanRoot)
+	if resolveError != nil || isFilesystemRoot(resolvedRoot) || checkRun.isHomeDirectory(resolvedRoot) {
+		return false
+	}
+	if resolvedRoot == checkRun.resolvedAnchor || isStrictlyInside(checkRun.resolvedAnchor, resolvedRoot) {
+		return true
+	}
+	if isStrictlyInside(resolvedRoot, checkRun.resolvedAnchor) {
+		if _, gitStatError := os.Lstat(filepath.Join(resolvedRoot, ".git")); gitStatError == nil {
 			return true
-		}
-		if isStrictlyInside(cleanRoot, workingDirectory) {
-			if _, gitStatError := os.Lstat(filepath.Join(cleanRoot, ".git")); gitStatError == nil {
-				return true
-			}
 		}
 	}
 	return false
@@ -174,7 +232,7 @@ func validatedRefPath(ref fileRef) (absolutePath string, isUsable bool) {
 
 // evaluateFileRefs compares each ref with the disk and returns the files that are stale
 // plus how many refs could not be verified. checkRun carries the session's working
-// directories, the hashes already computed in this hook run and the bytes that may still
+// directory, the hashes already computed in this hook run and the bytes that may still
 // be hashed (newFileRefCheckRun).
 //
 // Junior Tip [unverifiable is NOT stale]: a ref whose Root is not a directory on this

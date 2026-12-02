@@ -82,3 +82,84 @@ func TestEvaluateFileRefsNeverAnswersAboutARootOutsideTheWorkingTree(testContext
 		testContext.Errorf("a file outside the working tree was hashed: %v", checkRun.hashByPath)
 	}
 }
+
+// Second security review, 2026-12-02: a session started in the home directory (or "/")
+// has "everything" below its cwd, so "below the cwd" must not make ~/.ssh a trusted root.
+func TestAHomeOrRootWorkingDirectoryTrustsNothing(testContext *testing.T) {
+	fakeHome := filepath.Join(resolvedTempDir(testContext), "home", "user")
+	writeTestFile(testContext, filepath.Join(fakeHome, ".ssh", "id_ed25519"), "private key")
+	writeTestFile(testContext, filepath.Join(fakeHome, "project", ".git", "HEAD"), "ref")
+	writeTestFile(testContext, filepath.Join(fakeHome, "project", "main.go"), "now")
+	testContext.Setenv("HOME", fakeHome)
+
+	for _, workingDirectory := range []string{fakeHome, "/"} {
+		checkRun := newFileRefCheckRun(workingDirectory)
+		stale, unverifiableCount := evaluateFileRefs([]fileRef{
+			{Root: filepath.Join(fakeHome, ".ssh"), Path: "id_ed25519", SHA256: hexSHA256Of("guess")},
+			{Root: filepath.Join(fakeHome, ".ssh"), Path: "absent_key", SHA256: hexSHA256Of("guess")},
+			{Root: filepath.Join(fakeHome, "project"), Path: "main.go", SHA256: hexSHA256Of("before")},
+		}, checkRun)
+		if len(stale) != 0 || unverifiableCount != 3 {
+			testContext.Errorf("cwd=%s: stale=%+v unverifiable=%d, want nothing stale and 3 unverifiable", workingDirectory, stale, unverifiableCount)
+		}
+	}
+
+	// The same project IS checked once the session works inside it.
+	stale, _ := evaluateFileRefs([]fileRef{
+		{Root: filepath.Join(fakeHome, "project"), Path: "main.go", SHA256: hexSHA256Of("before")},
+	}, newFileRefCheckRun(filepath.Join(fakeHome, "project")))
+	if len(stale) != 1 {
+		testContext.Errorf("from inside the project: stale=%+v, want main.go changed", stale)
+	}
+}
+
+// Second security review, 2026-12-02: "<cwd>/link" is lexically below the cwd, but when
+// "link" is a symlink to a directory outside the working tree the root is NOT ours.
+func TestASymlinkedRootThatLeavesTheWorkingTreeIsNotTrusted(testContext *testing.T) {
+	workspace := resolvedTempDir(testContext)
+	sessionDirectory := filepath.Join(workspace, "session")
+	outsideDirectory := filepath.Join(workspace, "outside")
+	writeTestFile(testContext, filepath.Join(sessionDirectory, "kept.go"), "kept")
+	writeTestFile(testContext, filepath.Join(outsideDirectory, "secret.txt"), "secret")
+	escapingLink := filepath.Join(sessionDirectory, "link")
+	if linkError := os.Symlink(outsideDirectory, escapingLink); linkError != nil {
+		testContext.Skipf("symlinks unavailable: %v", linkError)
+	}
+	checkRun := newFileRefCheckRun(sessionDirectory)
+
+	if checkRun.trustsRoot(escapingLink) {
+		testContext.Error("a root that resolves outside the working tree was trusted")
+	}
+	stale, unverifiableCount := evaluateFileRefs([]fileRef{
+		{Root: escapingLink, Path: "secret.txt", SHA256: hexSHA256Of("guess")},
+		{Root: escapingLink, Path: "absent.txt", SHA256: hexSHA256Of("guess")},
+	}, checkRun)
+	if len(stale) != 0 || unverifiableCount != 2 {
+		testContext.Errorf("stale=%+v unverifiable=%d, want nothing stale and 2 unverifiable", stale, unverifiableCount)
+	}
+	if len(checkRun.hashByPath) != 0 {
+		testContext.Errorf("a file outside the working tree was hashed: %v", checkRun.hashByPath)
+	}
+}
+
+// Gate 1 is text only. Nothing here exists on disk on purpose: the answer must not
+// depend on (or cause) any access to the stored path.
+func TestIsLexicallyTiedToAnchorNeedsNoDisk(testContext *testing.T) {
+	checkRun := &fileRefCheckRun{lexicalAnchors: []string{"/nonexistent-anchor/projects/anhur"}}
+	testCases := []struct {
+		root     string
+		wantTied bool
+	}{
+		{root: "/nonexistent-anchor/projects/anhur", wantTied: true},
+		{root: "/nonexistent-anchor/projects/anhur/sdk", wantTied: true},
+		{root: "/nonexistent-anchor/projects", wantTied: true},
+		{root: "/nonexistent-anchor/projects/anhur-other", wantTied: false},
+		{root: "/net/some-host/share", wantTied: false},
+		{root: "/etc", wantTied: false},
+	}
+	for _, testCase := range testCases {
+		if tied := checkRun.isLexicallyTiedToAnchor(testCase.root); tied != testCase.wantTied {
+			testContext.Errorf("isLexicallyTiedToAnchor(%s) = %v, want %v", testCase.root, tied, testCase.wantTied)
+		}
+	}
+}
