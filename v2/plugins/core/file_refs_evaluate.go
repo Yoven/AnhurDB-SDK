@@ -64,10 +64,17 @@ func isFilesystemRoot(cleanPath string) bool {
 	return filepath.Dir(cleanPath) == cleanPath
 }
 
-// isHomeDirectory reports whether a cleaned path is the user's home directory.
-func (checkRun *fileRefCheckRun) isHomeDirectory(cleanPath string) bool {
+// containsHome reports whether a cleaned path is the user's home directory or one of its
+// ancestors (/home, /Users, / ...).
+//
+// Junior Tip [why ancestors too — third security review, 2026-12-02]: refusing only "/"
+// and the home directory itself left "/home" open: a session started there had ~/.ssh
+// "below its cwd", and a repository at /home would "contain the cwd" of every project.
+// Anything that CONTAINS the home directory contains every private file under it, so
+// such a path can be neither the anchor nor a root.
+func (checkRun *fileRefCheckRun) containsHome(cleanPath string) bool {
 	for _, homeDirectory := range checkRun.homeDirectories {
-		if cleanPath == homeDirectory {
+		if cleanPath == homeDirectory || isStrictlyInside(cleanPath, homeDirectory) {
 			return true
 		}
 	}
@@ -77,10 +84,10 @@ func (checkRun *fileRefCheckRun) isHomeDirectory(cleanPath string) bool {
 // newFileRefCheckRun starts a run anchored at the session's working directory.
 //
 // Junior Tip [some working directories anchor NOTHING]: an empty or relative cwd means
-// we do not know where the session works. A cwd of "/" or of the home directory means
-// "everything is below it" — ~/.ssh, ~/.aws, every other project — so "the root is below
-// the cwd" would prove nothing there. In all three cases the run trusts no root and every
-// ref is unverifiable: silent, never wrong.
+// we do not know where the session works. A cwd that is the home directory or any
+// ancestor of it ("/", "/home") means "everything is below it" — ~/.ssh, ~/.aws, every
+// other project — so "the root is below the cwd" would prove nothing there. In those
+// cases the run trusts no root and every ref is unverifiable: silent, never wrong.
 func newFileRefCheckRun(workingDirectory string) *fileRefCheckRun {
 	checkRun := &fileRefCheckRun{hashByPath: map[string]string{}, remainingBytes: maxFileRefHashBytesPerRun}
 	if userHome, homeError := os.UserHomeDir(); homeError == nil && filepath.IsAbs(userHome) {
@@ -100,7 +107,7 @@ func newFileRefCheckRun(workingDirectory string) *fileRefCheckRun {
 		return checkRun
 	}
 	for _, anchorCandidate := range []string{cleanWorkingDirectory, resolvedWorkingDirectory} {
-		if isFilesystemRoot(anchorCandidate) || checkRun.isHomeDirectory(anchorCandidate) {
+		if isFilesystemRoot(anchorCandidate) || checkRun.containsHome(anchorCandidate) {
 			return checkRun
 		}
 	}
@@ -146,14 +153,14 @@ func (checkRun *fileRefCheckRun) isLexicallyTiedToAnchor(cleanRoot string) bool 
 // The price: a memory about ANOTHER project, recalled from here, is unverifiable instead
 // of checked. That is the right side to err on — unverifiable is silent, not wrong.
 func (checkRun *fileRefCheckRun) trustsRoot(cleanRoot string) bool {
-	if checkRun.resolvedAnchor == "" || isFilesystemRoot(cleanRoot) || checkRun.isHomeDirectory(cleanRoot) {
+	if checkRun.resolvedAnchor == "" || isFilesystemRoot(cleanRoot) || checkRun.containsHome(cleanRoot) {
 		return false
 	}
 	if !checkRun.isLexicallyTiedToAnchor(cleanRoot) {
 		return false
 	}
 	resolvedRoot, resolveError := filepath.EvalSymlinks(cleanRoot)
-	if resolveError != nil || isFilesystemRoot(resolvedRoot) || checkRun.isHomeDirectory(resolvedRoot) {
+	if resolveError != nil || isFilesystemRoot(resolvedRoot) || checkRun.containsHome(resolvedRoot) {
 		return false
 	}
 	if resolvedRoot == checkRun.resolvedAnchor || isStrictlyInside(checkRun.resolvedAnchor, resolvedRoot) {

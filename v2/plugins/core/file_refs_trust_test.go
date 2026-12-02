@@ -92,7 +92,8 @@ func TestAHomeOrRootWorkingDirectoryTrustsNothing(testContext *testing.T) {
 	writeTestFile(testContext, filepath.Join(fakeHome, "project", "main.go"), "now")
 	testContext.Setenv("HOME", fakeHome)
 
-	for _, workingDirectory := range []string{fakeHome, "/"} {
+	// filepath.Dir(fakeHome) plays "/home": an ANCESTOR of the home directory.
+	for _, workingDirectory := range []string{fakeHome, filepath.Dir(fakeHome), "/"} {
 		checkRun := newFileRefCheckRun(workingDirectory)
 		stale, unverifiableCount := evaluateFileRefs([]fileRef{
 			{Root: filepath.Join(fakeHome, ".ssh"), Path: "id_ed25519", SHA256: hexSHA256Of("guess")},
@@ -161,5 +162,43 @@ func TestIsLexicallyTiedToAnchorNeedsNoDisk(testContext *testing.T) {
 		if tied := checkRun.isLexicallyTiedToAnchor(testCase.root); tied != testCase.wantTied {
 			testContext.Errorf("isLexicallyTiedToAnchor(%s) = %v, want %v", testCase.root, tied, testCase.wantTied)
 		}
+	}
+}
+
+// Third security review, 2026-12-02: a "repository" at an ancestor of the home directory
+// (a .git in /home) contains the cwd of every project, so it must never be a root.
+func TestAnAncestorOfHomeIsNeverARoot(testContext *testing.T) {
+	homeParent := filepath.Join(resolvedTempDir(testContext), "home")
+	fakeHome := filepath.Join(homeParent, "user")
+	projectDirectory := filepath.Join(fakeHome, "project")
+	writeTestFile(testContext, filepath.Join(homeParent, ".git", "HEAD"), "ref")
+	writeTestFile(testContext, filepath.Join(fakeHome, ".ssh", "id_ed25519"), "private key")
+	writeTestFile(testContext, filepath.Join(projectDirectory, "main.go"), "now")
+	testContext.Setenv("HOME", fakeHome)
+	checkRun := newFileRefCheckRun(projectDirectory)
+
+	if checkRun.trustsRoot(homeParent) {
+		testContext.Error("an ancestor of the home directory was trusted as the repository containing the cwd")
+	}
+	stale, unverifiableCount := evaluateFileRefs([]fileRef{
+		{Root: homeParent, Path: "user/.ssh/id_ed25519", SHA256: hexSHA256Of("guess")},
+		{Root: homeParent, Path: "user/.ssh/absent_key", SHA256: hexSHA256Of("guess")},
+	}, checkRun)
+	if len(stale) != 0 || unverifiableCount != 2 {
+		testContext.Errorf("stale=%+v unverifiable=%d, want nothing stale and 2 unverifiable", stale, unverifiableCount)
+	}
+	// The same directory reached through a symlink INSIDE the project: the text says
+	// "below the cwd", the resolved path says "an ancestor of home". The resolved one wins.
+	upwardLink := filepath.Join(projectDirectory, "uplink")
+	if linkError := os.Symlink(homeParent, upwardLink); linkError != nil {
+		testContext.Skipf("symlinks unavailable: %v", linkError)
+	}
+	if checkRun.trustsRoot(upwardLink) {
+		testContext.Error("a symlink that resolves to an ancestor of the home directory was trusted")
+	}
+	// The project itself is still checked from inside it.
+	stale, _ = evaluateFileRefs([]fileRef{{Root: projectDirectory, Path: "main.go", SHA256: hexSHA256Of("before")}}, checkRun)
+	if len(stale) != 1 {
+		testContext.Errorf("the project's own file: stale=%+v, want main.go changed", stale)
 	}
 }

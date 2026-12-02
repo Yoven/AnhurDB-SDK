@@ -475,8 +475,9 @@ root is tied to the directory the session is working in** (since 0.3.14): the wo
 itself, something below it, or a repository (it holds `.git`) that contains it. The test runs twice:
 first on the path text alone, before the stored path is ever touched, then again on the paths with
 symlinks resolved, so a link inside the project that points outside it is not a way out (0.3.15).
-`/` and the home directory are never accepted as roots, and a session whose working directory *is*
-`/` or the home directory checks no reference at all — everything would be "below" it. Inside an accepted root, a path that leaves it (lexically or through a symlink),
+The home directory and every directory that contains it (`/`, `/home`, …) are never accepted as
+roots, and a session whose working directory *is* one of them checks no reference at all —
+everything, `~/.ssh` included, would be "below" it (0.3.16). Inside an accepted root, a path that leaves it (lexically or through a symlink),
 a non-regular file, a file over 32 MiB or a run that already hashed 64 MiB is skipped, not read. Cost:
 one extra read (`POST /api/v1/query`) per qualifying prompt — measured 0.31–0.39 s at the median,
 3 of 30 samples between 1.2 and 1.4 s, on 2026-12-02 — under its own 1.5 s budget, **failing open**
