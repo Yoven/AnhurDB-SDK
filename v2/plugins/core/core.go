@@ -31,7 +31,6 @@
 package core
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -205,21 +204,6 @@ func readCursor(path string) int {
 }
 
 func writeCursor(path string, n int) { _ = os.WriteFile(path, []byte(strconv.Itoa(n)), 0o600) }
-
-func readLines(path string) ([]string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	var lines []string
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 1024*1024), 16*1024*1024) // tolerate long JSONL lines
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-	return lines, scanner.Err()
-}
 
 // sessionFromChunk pulls the conversation session id out of a persisted chunk's
 // header ("Claude Code session <id> — conversation excerpt..."). Returns "" when

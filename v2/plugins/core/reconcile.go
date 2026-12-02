@@ -106,7 +106,9 @@ func reconcileSession(ctx context.Context, cfg config, mem *client.Memory, sessi
 	}
 
 	archivePath := filepath.Join(cfg.archiveDir, sanitize(sessionID)+".jsonl")
-	archivedLines, readErr := readLines(archivePath)
+	// Linhas gigantes voltam como "" e já foram avisadas pelo persist que as leu
+	// primeiro; aqui só importa que a contagem de linhas bata com a do cursor.
+	archivedLines, _, readErr := readLines(archivePath)
 	if readErr != nil {
 		// Sem archive não há do que reconciliar. Silêncio aqui é correto: a saúde do
 		// archive já é reportada no bloco <anhur-memory> por inspectArchiveHealth.

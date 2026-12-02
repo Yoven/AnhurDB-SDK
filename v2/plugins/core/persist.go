@@ -74,13 +74,24 @@ func persistHookInput(ctx context.Context, cfg config, mem *client.Memory, input
 	// still refreshes the archive. Best-effort and isolated — see archiveTranscript.
 	archiveTranscript(cfg, sessionID, path)
 
-	lines, err := readLines(path)
+	lines, oversizedLines, err := readLines(path)
 	if err != nil {
-		logLine(cfg, "persist: cannot read transcript: "+err.Error())
+		logLine(cfg, "persist: cannot read transcript (session="+sessionID+"): "+err.Error())
 		return
 	}
 	cursorFile := filepath.Join(cfg.cursorDir(), sanitize(sessionID))
 	last := readCursor(cursorFile)
+	// Junior Tip [falhar ALTO, sem travar, 2026-12-02]: uma linha acima de
+	// maxTranscriptLineBytes (saída de ferramenta gigante) não é persistida — mas o
+	// resto da sessão é. Loga só as linhas NOVAS deste persist, para o aviso aparecer
+	// uma vez e não a cada Stop, e sempre com a sessão e o tamanho, para dar para
+	// achar a linha no transcript.
+	for _, skippedLine := range oversizedLines {
+		if skippedLine.lineNumber > last {
+			logLine(cfg, fmt.Sprintf("persist: WARNING transcript line %d is %d bytes (> %d) — skipped, NOT persisted (session=%s)",
+				skippedLine.lineNumber, skippedLine.byteCount, maxTranscriptLineBytes, sessionID))
+		}
+	}
 	if len(lines) <= last {
 		return // nothing new since the last persist
 	}
