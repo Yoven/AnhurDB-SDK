@@ -132,7 +132,12 @@ func reconcileSession(ctx context.Context, cfg config, mem *client.Memory, sessi
 	logLine(cfg, fmt.Sprintf("reconcile: %d line(s) are in the archive but were never confirmed by AnhurDB — recovering",
 		recoveredLineCount))
 
-	if deliverSessionText(ctx, cfg, mem, sessionID, missingText) {
+	// Junior Tip [sem file_refs na reconciliação, 2026-12-02]: o reenvio roda horas ou
+	// dias depois do turno. Hashear o arquivo AGORA gravaria o estado de hoje como se
+	// fosse o do momento da conversa, e o aviso de "mudou desde então" nunca dispararia
+	// — um falso "está em dia". Sem referência é melhor que referência errada. Por isso
+	// os ids devolvidos são ignorados aqui.
+	if allDelivered, _ := deliverSessionText(ctx, cfg, mem, sessionID, missingText); allDelivered {
 		markDeliveryConfirmed(cfg, sessionID, len(archivedLines))
 		logLine(cfg, fmt.Sprintf("reconcile: recovered %d line(s)", recoveredLineCount))
 		return recoveredLineCount
@@ -144,7 +149,7 @@ func reconcileSession(ctx context.Context, cfg config, mem *client.Memory, sessi
 
 // readLines é reusada do persist para ler o archive com o mesmo parser, de modo
 // que a reconciliação enxergue exatamente as linhas que o persist enxergaria.
-// (Declarada em core.go; referida aqui só para deixar a dependência explícita.)
+// (Declarada em transcript_lines.go; referida aqui só para deixar a dependência explícita.)
 var _ = readLines
 
 // archiveExistsForSession diz se há cópia local desta sessão. Usada pelos testes

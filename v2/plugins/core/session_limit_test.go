@@ -101,7 +101,7 @@ func TestFirstAttemptRefusalQueuesAllChunksWithCause(t *testing.T) {
 	cfg := newTestConfig(t)
 	cfg.maxChunkChars = 20
 
-	allDelivered := deliverSessionText(context.Background(), cfg, newTestMemory(t, server.URL),
+	allDelivered, _ := deliverSessionText(context.Background(), cfg, newTestMemory(t, server.URL),
 		"sess-first", "first paragraph here\n\nsecond paragraph here\n\nthird paragraph here")
 
 	if allDelivered {
@@ -150,7 +150,7 @@ func TestPreCodeRefusalIsAnOrdinaryConflict(t *testing.T) {
 	cfg := newTestConfig(t)
 	cfg.maxChunkChars = 20
 
-	allDelivered := deliverSessionText(context.Background(), cfg, newTestMemory(t, server.URL),
+	allDelivered, _ := deliverSessionText(context.Background(), cfg, newTestMemory(t, server.URL),
 		"sess-old", "first paragraph here\n\nsecond paragraph here\n\nthird paragraph here")
 
 	if allDelivered {

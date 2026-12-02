@@ -454,6 +454,28 @@ a slow (> 3 s) or unreachable AnhurDB, a bad input, or a short prompt (`ok`, `co
 `/command`) injects nothing and never blocks the prompt. Cost: the hook holds each qualifying prompt
 for the search round trip — measured 2.2–3.0 s against the hosted API on 2026-11-22.
 
+**File references** (`file_refs`, since 0.3.13). A memory says "function X does Y" and the code
+changes later; without a signal, recall returns the old memory with the same confidence as a new one.
+So on every `persist` the engine lists the files the turn edited through `Edit`, `Write`, `MultiEdit`
+or `NotebookEdit`, hashes each (sha256) and stores `{root, path, sha256}` in `metadata.file_refs` of
+the episodic record the turn created (a metadata merge patch sent *after* the delivery is confirmed —
+a failed patch costs the reference, never the memory). On `turn-recall`, each injected memory is
+traced to the turn it came from (its own metadata for an episodic; the parent episodic of the same
+session for a fact/decision/risk/task) and the stored hash is compared with the file on disk **on
+this machine**. A file that differs or is gone adds a note to that line:
+
+```
+- [fact #1234, 2026-12-02] readLines caps a line at 16 MiB ⚠ edited when this was written, differs on disk now: core/core.go
+```
+
+It never hides a memory; it tells the model to check the current file first. Stored references are
+treated as untrusted input: a path that leaves its root (lexically or through a symlink), a
+non-regular file, a file over 32 MiB or a run that already hashed 64 MiB is skipped, not read. Cost:
+one extra read (`POST /api/v1/query`) per qualifying prompt — measured 0.31–0.39 s at the median,
+3 of 30 samples between 1.2 and 1.4 s, on 2026-12-02 — under its own 1.5 s budget, **failing open**
+(past the budget the block renders without notes). One log line per prompt reports the flag rate:
+`turn-recall: file-refs candidates=… with_refs=… flagged=… unverifiable_refs=… lookup=…`.
+
 **Compaction** (`precompact`, on `PreCompact`). Claude Code gives `PreCompact` no way to add context
 — its stdout becomes *instructions for the summariser*, so this hook prints nothing. It resets the
 per-turn dedupe (the records it hid may be gone from the compacted context) and persists the
@@ -542,6 +564,17 @@ nothing has been distilled yet.
   Bedrock, Vertex/Agent Platform and Foundry, and when `DISABLE_TELEMETRY` or
   `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set) — on those hosts the memory still works and the
   in-session alarm simply does not exist.
+- **File references see only the edit tools.** A file changed through `Bash` (`sed -i`, a heredoc, a
+  script) or by a subagent is **not** recorded: the engine reads tool calls in the main transcript,
+  and a shell command's side effects cannot be attributed to a path. In a shell-heavy session most
+  edits are missed — measured on 2026-12-02 in one such session: 2 edit-tool calls against 64 `Bash`
+  calls in the main thread, and a subagent that wrote 9 files with no edit-tool call at all. Absence
+  of a ⚠ note therefore never means "this memory is current".
+- **File references are coarse and partial by design.** Every memory born from a turn is flagged when
+  *any* file that turn edited changes (the turn, not the sentence, is the unit). `consolidated`, `hub`
+  and `router` records are not checked; a turn that went through the offline queue, and every memory
+  written before 0.3.13, carries no references; a repository that is not checked out on this machine
+  is "unverifiable", never "changed". The session-start block is not checked — only per-turn recall.
 - **Notifications are capped.** At most 40 per session, with repeats of one failure kind collapsed to
   every 25th occurrence. A pathological loop cannot flood the context — but it also means the log
   remains the complete record.

@@ -52,6 +52,9 @@ type turnRecallLimits struct {
 	minPromptWords int
 	// queryMaxRunes truncates the text sent as the search query.
 	queryMaxRunes int
+	// fileRefLookupBudget is the wall-clock cap on the ONE query that fetches the parent
+	// episodics for the file_refs validity check (turn_recall_file_refs.go).
+	fileRefLookupBudget time.Duration
 }
 
 // defaultTurnRecallLimits returns the production bounds.
@@ -66,6 +69,13 @@ type turnRecallLimits struct {
 // kept over fast because prompts are natural language and fast drops the semantic
 // leg while saving only ~0.3 s at p50. Re-measure before lowering this.
 //
+// Junior Tip [why fileRefLookupBudget is 1.5 s, measured 2026-12-02]: the parent-episodic
+// query (POST /api/v1/query, id $in + type $eq episodic, 34-40 ids) measured from this
+// workstation at p50 0.31-0.39 s over n=30, with 3 of 30 between 1.2 s and 1.4 s and a max
+// of 1.36 s; 1.5 s covers every observed sample. The WORST case of the whole hook is now
+// the search budget (3 s) + this (1.5 s) = 4.5 s, under the 10 s timeout in hooks.json. The
+// lookup fails open: past the budget the block simply renders without the warning.
+//
 // Junior Tip [these are constants, not env vars]: house rule — a new knob is debt and
 // needs the owner's ask. If a bound has to move, change it here, with a measurement.
 func defaultTurnRecallLimits() turnRecallLimits {
@@ -78,6 +88,8 @@ func defaultTurnRecallLimits() turnRecallLimits {
 		minPromptRunes: 15,
 		minPromptWords: 3,
 		queryMaxRunes:  500,
+
+		fileRefLookupBudget: 1500 * time.Millisecond,
 	}
 }
 
@@ -119,6 +131,9 @@ func cmdTurnRecall(parentContext context.Context, cfg config, memory *client.Mem
 
 	seenSet := loadTurnSeenSet(cfg, input.SessionID)
 	candidates := selectNewTurnRecords(searchResults, seenSet, limits.maxInjected)
+	if len(candidates) > 0 {
+		annotateStaleFiles(parentContext, cfg, memory, candidates, limits)
+	}
 	block, renderedCount := renderTurnBlock(cfg.container, candidates, limits)
 	if renderedCount == 0 {
 		logLine(cfg, fmt.Sprintf("turn-recall: nothing new to inject (hits=%d, elapsed=%s)",

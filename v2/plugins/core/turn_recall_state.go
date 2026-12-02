@@ -192,6 +192,12 @@ type turnCandidate struct {
 	createdAt  *time.Time
 	text       string
 	dedupeKeys []string
+	// sessionUUID, relatedIDs and metadata feed the file_refs validity check
+	// (turn_recall_file_refs.go); staleFiles is its output, read by the renderer.
+	sessionUUID string
+	relatedIDs  []int
+	metadata    string
+	staleFiles  []staleFile
 }
 
 // selectNewTurnRecords walks hits in rank order and keeps at most maxInjected that are
@@ -230,6 +236,10 @@ func selectNewTurnRecords(searchResults []client.SearchResult, seenSet *turnSeen
 			createdAt:  record.CreatedAt,
 			text:       displayText,
 			dedupeKeys: dedupeKeys,
+
+			sessionUUID: record.UUID,
+			relatedIDs:  record.RelatedIDs,
+			metadata:    record.Metadata,
 		})
 	}
 	return candidates
