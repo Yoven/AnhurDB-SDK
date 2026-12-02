@@ -66,16 +66,16 @@ func TestEvaluateFileRefs(testContext *testing.T) {
 	}
 	for _, testCase := range testCases {
 		testContext.Run(testCase.name, func(subTest *testing.T) {
-			hashBudget := newFileHashBudget()
-			stale, unverifiableCount := evaluateFileRefs([]fileRef{testCase.ref}, hashBudget)
+			checkRun := newFileRefCheckRun(workspace)
+			stale, unverifiableCount := evaluateFileRefs([]fileRef{testCase.ref}, checkRun)
 			if !reflect.DeepEqual(stale, testCase.wantStale) {
 				subTest.Errorf("stale = %+v, want %+v", stale, testCase.wantStale)
 			}
 			if unverifiableCount != testCase.wantUnverifiable {
 				subTest.Errorf("unverifiable = %d, want %d", unverifiableCount, testCase.wantUnverifiable)
 			}
-			if testCase.wantUnverifiable == 1 && len(hashBudget.hashByPath) != 0 {
-				subTest.Errorf("an unverifiable ref left a hash in the cache: %v (the disk was read)", hashBudget.hashByPath)
+			if testCase.wantUnverifiable == 1 && len(checkRun.hashByPath) != 0 {
+				subTest.Errorf("an unverifiable ref left a hash in the cache: %v (the disk was read)", checkRun.hashByPath)
 			}
 		})
 	}
@@ -91,13 +91,13 @@ func TestEvaluateFileRefsHashesEachFileOnce(testContext *testing.T) {
 	}
 	// Poison the cache with a value that CANNOT come from the disk: if the second ref
 	// re-hashed the file instead of using the cache, the poison would be overwritten.
-	hashBudget := newFileHashBudget()
-	hashBudget.hashByPath[filepath.Join(repository, "shared.go")] = hexSHA256Of("poison")
-	stale, _ := evaluateFileRefs(refs, hashBudget)
+	checkRun := newFileRefCheckRun(filepath.Dir(repository))
+	checkRun.hashByPath[filepath.Join(repository, "shared.go")] = hexSHA256Of("poison")
+	stale, _ := evaluateFileRefs(refs, checkRun)
 	if len(stale) != 2 {
 		testContext.Fatalf("stale = %+v, want both refs stale", stale)
 	}
-	if hashBudget.hashByPath[filepath.Join(repository, "shared.go")] != hexSHA256Of("poison") {
+	if checkRun.hashByPath[filepath.Join(repository, "shared.go")] != hexSHA256Of("poison") {
 		testContext.Error("the cached hash was ignored and the file was hashed again")
 	}
 }

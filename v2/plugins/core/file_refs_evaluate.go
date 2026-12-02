@@ -43,17 +43,70 @@ type staleFile struct {
 // why the bound is on BYTES and not on a hash count.
 const maxFileRefHashBytesPerRun = 64 << 20
 
-// fileHashBudget is the state one hook run shares across every ref it evaluates: the
+// fileRefCheckRun is the state one hook run shares across every ref it evaluates: the
+// directories this session works in (the only places a stored Root may point at), the
 // hashes already computed (one file named by many refs is read once) and how many bytes
 // may still be hashed.
-type fileHashBudget struct {
-	hashByPath     map[string]string // absolute path -> lowercase hex sha256
-	remainingBytes int64
+type fileRefCheckRun struct {
+	workingDirectories []string          // cleaned; the hook's cwd as given and with symlinks resolved
+	homeDirectory      string            // cleaned; "" when unknown
+	hashByPath         map[string]string // absolute path -> lowercase hex sha256
+	remainingBytes     int64
 }
 
-// newFileHashBudget returns an empty cache with the full per-run byte allowance.
-func newFileHashBudget() *fileHashBudget {
-	return &fileHashBudget{hashByPath: map[string]string{}, remainingBytes: maxFileRefHashBytesPerRun}
+// newFileRefCheckRun starts a run anchored at the session's working directory. An empty
+// or relative workingDirectory yields a run that trusts no root: every ref is
+// unverifiable, which is the safe answer when we do not know where the session works.
+func newFileRefCheckRun(workingDirectory string) *fileRefCheckRun {
+	checkRun := &fileRefCheckRun{hashByPath: map[string]string{}, remainingBytes: maxFileRefHashBytesPerRun}
+	if userHome, homeError := os.UserHomeDir(); homeError == nil && filepath.IsAbs(userHome) {
+		checkRun.homeDirectory = filepath.Clean(userHome)
+	}
+	if !filepath.IsAbs(workingDirectory) {
+		return checkRun
+	}
+	cleanWorkingDirectory := filepath.Clean(workingDirectory)
+	checkRun.workingDirectories = append(checkRun.workingDirectories, cleanWorkingDirectory)
+	// The cwd comes from Claude Code, not from stored data, so resolving it is safe.
+	if resolvedDirectory, resolveError := filepath.EvalSymlinks(cleanWorkingDirectory); resolveError == nil &&
+		resolvedDirectory != cleanWorkingDirectory {
+		checkRun.workingDirectories = append(checkRun.workingDirectories, resolvedDirectory)
+	}
+	return checkRun
+}
+
+// trustsRoot decides, WITHOUT touching the stored path, whether a ref's Root is a place
+// this session may look at. cleanRoot must be cleaned and absolute.
+//
+// Junior Tip [the stored Root is attacker-controlled — security review 2026-12-02]: Root
+// comes from the tenant. If any absolute Root were accepted, a stored ref
+// {root:"/etc", path:"shadow"} would make this hook stat and hash files anywhere, and
+// the resulting "removed"/"differs" note is an oracle for their existence and content;
+// a Root under /net or another automount point would even make the stat reach out over
+// the network. So a Root is used only when it is tied to the directory the session is
+// ALREADY working in: (a) the working directory itself or something below it, or (b) a
+// repository (it holds .git) that contains the working directory. Case (b) stats only
+// an ANCESTOR of the trusted cwd, never an arbitrary stored path. "/" and the home
+// directory are never roots: they contain everything, so "contains the cwd" proves
+// nothing about them.
+//
+// The price: a memory about ANOTHER project, recalled from here, is unverifiable instead
+// of checked. That is the right side to err on — unverifiable is silent, not wrong.
+func (checkRun *fileRefCheckRun) trustsRoot(cleanRoot string) bool {
+	if filepath.Dir(cleanRoot) == cleanRoot || (checkRun.homeDirectory != "" && cleanRoot == checkRun.homeDirectory) {
+		return false
+	}
+	for _, workingDirectory := range checkRun.workingDirectories {
+		if cleanRoot == workingDirectory || isStrictlyInside(workingDirectory, cleanRoot) {
+			return true
+		}
+		if isStrictlyInside(cleanRoot, workingDirectory) {
+			if _, gitStatError := os.Lstat(filepath.Join(cleanRoot, ".git")); gitStatError == nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // isStrictlyInside reports whether candidatePath is a descendant of directory (not the
@@ -120,18 +173,24 @@ func validatedRefPath(ref fileRef) (absolutePath string, isUsable bool) {
 }
 
 // evaluateFileRefs compares each ref with the disk and returns the files that are stale
-// plus how many refs could not be verified. hashBudget carries the hashes already
-// computed in this hook run and the bytes that may still be hashed (newFileHashBudget).
+// plus how many refs could not be verified. checkRun carries the session's working
+// directories, the hashes already computed in this hook run and the bytes that may still
+// be hashed (newFileRefCheckRun).
 //
 // Junior Tip [unverifiable is NOT stale]: a ref whose Root is not a directory on this
 // machine was written elsewhere (another computer, a repo not checked out here). Calling
 // that "changed" would flag every memory a laptop wrote when read from a desktop, and a
 // warning that fires everywhere teaches the model to ignore it. Only "I looked at this
 // machine's file and it differs, or is gone" earns a flag.
-func evaluateFileRefs(refs []fileRef, hashBudget *fileHashBudget) (stale []staleFile, unverifiableCount int) {
+func evaluateFileRefs(refs []fileRef, checkRun *fileRefCheckRun) (stale []staleFile, unverifiableCount int) {
 	for _, ref := range refs {
 		absolutePath, valid := validatedRefPath(ref)
 		if !valid {
+			unverifiableCount++
+			continue
+		}
+		// BEFORE any stat on a stored path — see trustsRoot.
+		if !checkRun.trustsRoot(filepath.Clean(ref.Root)) {
 			unverifiableCount++
 			continue
 		}
@@ -153,9 +212,9 @@ func evaluateFileRefs(refs []fileRef, hashBudget *fileHashBudget) (stale []stale
 			unverifiableCount++
 			continue
 		}
-		currentHash, cached := hashBudget.hashByPath[absolutePath]
+		currentHash, cached := checkRun.hashByPath[absolutePath]
 		if !cached {
-			if fileInfo.Size() > hashBudget.remainingBytes || !resolvesInsideRoot(ref.Root, absolutePath) {
+			if fileInfo.Size() > checkRun.remainingBytes || !resolvesInsideRoot(ref.Root, absolutePath) {
 				unverifiableCount++
 				continue
 			}
@@ -165,8 +224,8 @@ func evaluateFileRefs(refs []fileRef, hashBudget *fileHashBudget) (stale []stale
 				unverifiableCount++
 				continue
 			}
-			hashBudget.remainingBytes -= fileInfo.Size()
-			hashBudget.hashByPath[absolutePath] = currentHash
+			checkRun.remainingBytes -= fileInfo.Size()
+			checkRun.hashByPath[absolutePath] = currentHash
 		}
 		if currentHash != strings.ToLower(ref.SHA256) {
 			stale = append(stale, staleFile{displayPath: ref.Path, reason: staleReasonChanged})

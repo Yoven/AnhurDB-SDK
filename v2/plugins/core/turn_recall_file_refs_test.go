@@ -22,6 +22,9 @@ type refsRecallServer struct {
 	searchBody   string
 	queryRecords []map[string]interface{}
 	queryDelay   time.Duration
+	// workingDirectory is sent as the hook's cwd: only refs whose root is tied to it
+	// are checked on disk (trustsRoot). Empty means "unknown".
+	workingDirectory string
 
 	mutex       sync.Mutex
 	queryBodies []map[string]interface{}
@@ -87,8 +90,12 @@ func runRefsRecall(testContext *testing.T, fake *refsRecallServer, limits turnRe
 	cfg := newTestConfig(testContext)
 	cfg.container = "test-container"
 	var stdoutBuffer bytes.Buffer
+	encodedInput, _ := json.Marshal(map[string]string{
+		"session_id": "sess-refs-recall", "prompt": "why does the main package fail to compile now",
+		"hook_event_name": "UserPromptSubmit", "cwd": fake.workingDirectory,
+	})
 	cmdTurnRecall(context.Background(), cfg, newTestMemory(testContext, server.URL),
-		hookStdin("sess-refs-recall", "why does the main package fail to compile now"), &stdoutBuffer, limits)
+		strings.NewReader(string(encodedInput)), &stdoutBuffer, limits)
 	pluginLog := readPluginLog(testContext, cfg)
 	if stdoutBuffer.Len() == 0 {
 		return "", pluginLog
@@ -123,6 +130,7 @@ func TestTurnRecallFlagsOnlyTheSatellitesOwnParent(testContext *testing.T) {
 			{"id": 20, "uuid": "S2", "type": "episodic", "metadata": metadataWithRefs(testContext, sessionTwoRef)},
 		},
 	}
+	fake.workingDirectory = workspace
 	block, pluginLog := runRefsRecall(testContext, fake, testTurnLimits(2*time.Second))
 
 	if !strings.Contains(block, "⚠ edited when this was written, differs on disk now: s1_file.go") {
@@ -171,6 +179,7 @@ func TestTurnRecallLookupSlowerThanBudgetFailsOpen(testContext *testing.T) {
 	limits.fileRefLookupBudget = 150 * time.Millisecond
 
 	startedAt := time.Now()
+	fake.workingDirectory = workspace
 	block, pluginLog := runRefsRecall(testContext, fake, limits)
 	if elapsed := time.Since(startedAt); elapsed > 1500*time.Millisecond {
 		testContext.Errorf("hook took %s: the lookup budget did not bound it", elapsed)
@@ -217,6 +226,7 @@ func TestTurnRecallEpisodicReadsItsOwnMetadataWithoutQuery(testContext *testing.
 		"id": 100, "uuid": "S1", "type": "episodic", "summary": "conversation excerpt about own.go",
 		"related_ids": []int{10}, "metadata": metadataWithRefs(testContext, staleRef, fineRef, removedRef),
 	})}
+	fake.workingDirectory = workspace
 	block, pluginLog := runRefsRecall(testContext, fake, testTurnLimits(2*time.Second))
 	if !strings.Contains(block, "differs on disk now: own.go, deleted.go (removed)") {
 		testContext.Errorf("changed and removed files must both be named, fine.go must not:\n%s", block)
@@ -244,6 +254,7 @@ func TestTurnRecallUnchangedFilesRenderNoWarning(testContext *testing.T) {
 		}),
 		queryRecords: []map[string]interface{}{{"id": 10, "uuid": "S1", "type": "episodic", "metadata": metadataWithRefs(testContext, ref)}},
 	}
+	fake.workingDirectory = workspace
 	block, _ := runRefsRecall(testContext, fake, testTurnLimits(2*time.Second))
 	if strings.Contains(block, "⚠") || !strings.Contains(block, "same.go is untouched") {
 		testContext.Errorf("block:\n%s", block)

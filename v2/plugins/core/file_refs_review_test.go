@@ -22,10 +22,10 @@ func TestEvaluateFileRefsStopsHashingWhenTheRunBudgetIsSpent(testContext *testin
 		{Root: repository, Path: "first.go", SHA256: hexSHA256Of("old first")},
 		{Root: repository, Path: "second.go", SHA256: hexSHA256Of("old second")},
 	}
-	hashBudget := newFileHashBudget()
-	hashBudget.remainingBytes = 15 // room for the first 10-byte file, not for the second
+	checkRun := newFileRefCheckRun(filepath.Dir(repository))
+	checkRun.remainingBytes = 15 // room for the first 10-byte file, not for the second
 
-	stale, unverifiableCount := evaluateFileRefs(refs, hashBudget)
+	stale, unverifiableCount := evaluateFileRefs(refs, checkRun)
 
 	if len(stale) != 1 || stale[0].displayPath != "first.go" {
 		testContext.Errorf("stale = %+v, want only first.go (the one the budget paid for)", stale)
@@ -33,11 +33,11 @@ func TestEvaluateFileRefsStopsHashingWhenTheRunBudgetIsSpent(testContext *testin
 	if unverifiableCount != 1 {
 		testContext.Errorf("unverifiable = %d, want 1: a file the budget cannot pay for is NOT stale", unverifiableCount)
 	}
-	if _, hashed := hashBudget.hashByPath[filepath.Join(repository, "second.go")]; hashed {
+	if _, hashed := checkRun.hashByPath[filepath.Join(repository, "second.go")]; hashed {
 		testContext.Error("second.go was hashed past the budget")
 	}
-	if hashBudget.remainingBytes != 5 {
-		testContext.Errorf("remaining budget = %d, want 5 (15 - 10)", hashBudget.remainingBytes)
+	if checkRun.remainingBytes != 5 {
+		testContext.Errorf("remaining budget = %d, want 5 (15 - 10)", checkRun.remainingBytes)
 	}
 }
 
@@ -50,18 +50,18 @@ func TestEvaluateFileRefsRefusesASymlinkThatLeavesTheRoot(testContext *testing.T
 	if linkError := os.Symlink(outsideDirectory, filepath.Join(repository, "link")); linkError != nil {
 		testContext.Skipf("symlinks unavailable: %v", linkError)
 	}
-	hashBudget := newFileHashBudget()
+	checkRun := newFileRefCheckRun(workspace)
 
 	// The stored hash does NOT match: without the resolved containment test this would
 	// come back as "changed", i.e. one leaked bit about a file outside the repository.
 	stale, unverifiableCount := evaluateFileRefs(
-		[]fileRef{{Root: repository, Path: "link/secret.txt", SHA256: hexSHA256Of("guess")}}, hashBudget)
+		[]fileRef{{Root: repository, Path: "link/secret.txt", SHA256: hexSHA256Of("guess")}}, checkRun)
 
 	if len(stale) != 0 || unverifiableCount != 1 {
 		testContext.Errorf("stale=%+v unverifiable=%d, want none stale and 1 unverifiable", stale, unverifiableCount)
 	}
-	if len(hashBudget.hashByPath) != 0 {
-		testContext.Errorf("a file outside the root was hashed: %v", hashBudget.hashByPath)
+	if len(checkRun.hashByPath) != 0 {
+		testContext.Errorf("a file outside the root was hashed: %v", checkRun.hashByPath)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestEvaluateFileRefsAcceptsARootReachedThroughASymlink(testContext *testing
 	}
 
 	stale, unverifiableCount := evaluateFileRefs(
-		[]fileRef{{Root: linkedRepository, Path: "kept.go", SHA256: hexSHA256Of("old content")}}, newFileHashBudget())
+		[]fileRef{{Root: linkedRepository, Path: "kept.go", SHA256: hexSHA256Of("old content")}}, newFileRefCheckRun(workspace))
 
 	if len(stale) != 1 || stale[0].reason != staleReasonChanged || unverifiableCount != 0 {
 		testContext.Errorf("stale=%+v unverifiable=%d, want kept.go changed", stale, unverifiableCount)

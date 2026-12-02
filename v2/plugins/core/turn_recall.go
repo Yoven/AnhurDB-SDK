@@ -20,6 +20,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -32,6 +34,22 @@ type turnHookInput struct {
 	SessionID     string `json:"session_id"`
 	Prompt        string `json:"prompt"`
 	HookEventName string `json:"hook_event_name"`
+	// Cwd is the session's working directory (a common hook input field). It anchors
+	// which stored file_refs roots may be checked on disk — see trustsRoot.
+	Cwd string `json:"cwd"`
+}
+
+// sessionWorkingDirectory returns the hook's cwd, falling back to the process's own
+// (Claude Code starts hooks in the project directory). "" means unknown, and then no
+// stored file_ref is checked at all.
+func sessionWorkingDirectory(hookWorkingDirectory string) string {
+	if filepath.IsAbs(hookWorkingDirectory) {
+		return hookWorkingDirectory
+	}
+	if processDirectory, workingDirectoryError := os.Getwd(); workingDirectoryError == nil {
+		return processDirectory
+	}
+	return ""
 }
 
 // turnRecallLimits bundles every bound the per-turn recall enforces. It is a value,
@@ -132,7 +150,7 @@ func cmdTurnRecall(parentContext context.Context, cfg config, memory *client.Mem
 	seenSet := loadTurnSeenSet(cfg, input.SessionID)
 	candidates := selectNewTurnRecords(searchResults, seenSet, limits.maxInjected)
 	if len(candidates) > 0 {
-		annotateStaleFiles(parentContext, cfg, memory, candidates, limits)
+		annotateStaleFiles(parentContext, cfg, memory, candidates, limits, sessionWorkingDirectory(input.Cwd))
 	}
 	block, renderedCount := renderTurnBlock(cfg.container, candidates, limits)
 	if renderedCount == 0 {

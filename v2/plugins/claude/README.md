@@ -469,8 +469,13 @@ this machine**. A file that differs or is gone adds a note to that line:
 ```
 
 It never hides a memory; it tells the model to check the current file first. Stored references are
-treated as untrusted input: a path that leaves its root (lexically or through a symlink), a
-non-regular file, a file over 32 MiB or a run that already hashed 64 MiB is skipped, not read. Cost:
+treated as untrusted input — they come from the tenant, and the answer ("differs", "removed") would
+otherwise be an oracle about any path on the machine. So a reference is looked at **only when its
+root is tied to the directory the session is working in** (since 0.3.14): the working directory
+itself, something below it, or a repository (it holds `.git`) that contains it — decided from the
+path text alone, before the stored path is ever touched. `/` and the home directory are never
+accepted as roots. Inside an accepted root, a path that leaves it (lexically or through a symlink),
+a non-regular file, a file over 32 MiB or a run that already hashed 64 MiB is skipped, not read. Cost:
 one extra read (`POST /api/v1/query`) per qualifying prompt — measured 0.31–0.39 s at the median,
 3 of 30 samples between 1.2 and 1.4 s, on 2026-12-02 — under its own 1.5 s budget, **failing open**
 (past the budget the block renders without notes). One log line per prompt reports the flag rate:
@@ -573,8 +578,9 @@ nothing has been distilled yet.
 - **File references are coarse and partial by design.** Every memory born from a turn is flagged when
   *any* file that turn edited changes (the turn, not the sentence, is the unit). `consolidated`, `hub`
   and `router` records are not checked; a turn that went through the offline queue, and every memory
-  written before 0.3.13, carries no references; a repository that is not checked out on this machine
-  is "unverifiable", never "changed". The session-start block is not checked — only per-turn recall.
+  written before 0.3.13, carries no references; a repository that is not checked out on this machine,
+  or that is not the project the session is working in (a memory about project B recalled while
+  working in project A), is "unverifiable", never "changed". The session-start block is not checked — only per-turn recall.
 - **Notifications are capped.** At most 40 per session, with repeats of one failure kind collapsed to
   every 25th occurrence. A pathological loop cannot flood the context — but it also means the log
   remains the complete record.

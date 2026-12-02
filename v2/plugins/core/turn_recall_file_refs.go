@@ -62,7 +62,7 @@ func isSummaryRecordType(recordType string) bool {
 // edited a file that has changed (or vanished) since. See the Junior Tips inside for why
 // episodics read their own metadata and satellites go through their parent episodic.
 func annotateStaleFiles(parentContext context.Context, cfg config, memory *client.Memory,
-	candidates []turnCandidate, limits turnRecallLimits) {
+	candidates []turnCandidate, limits turnRecallLimits, workingDirectory string) {
 	// Junior Tip [um lookup só, para todos os satélites]: um fact/decision/risk não carrega
 	// os refs — quem os carrega é o episódico do trecho de onde ele nasceu. Como o satélite
 	// aponta o pai em RelatedIDs (junto com ligações a OUTRAS sessões que não nos servem),
@@ -87,7 +87,7 @@ func annotateStaleFiles(parentContext context.Context, cfg config, memory *clien
 		}
 	}
 
-	hashBudget := newFileHashBudget()
+	checkRun := newFileRefCheckRun(workingDirectory)
 	withRefsCount, flaggedCount, unverifiableTotal := 0, 0, 0
 	for candidateIndex := range candidates {
 		candidate := &candidates[candidateIndex]
@@ -96,7 +96,7 @@ func annotateStaleFiles(parentContext context.Context, cfg config, memory *clien
 			continue
 		}
 		withRefsCount++
-		staleFiles, unverifiableCount := evaluateFileRefs(refs, hashBudget)
+		staleFiles, unverifiableCount := evaluateFileRefs(refs, checkRun)
 		unverifiableTotal += unverifiableCount
 		if len(staleFiles) > 0 {
 			candidate.staleFiles = staleFiles
