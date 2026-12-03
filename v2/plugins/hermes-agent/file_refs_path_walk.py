@@ -25,6 +25,7 @@ is exactly what this walk exists to avoid.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 from typing import Optional, Tuple
@@ -60,3 +61,48 @@ def inspect_stored_path(cleaned_root: str, absolute_path: str) -> Tuple[str, Opt
         if stat.S_ISLNK(component_info.st_mode):
             return STORED_PATH_UNVERIFIABLE, None
     return STORED_PATH_PRESENT, component_info
+
+
+_HASH_READ_CHUNK_BYTES = 1 << 20
+
+
+def hash_inspected_file(file_path: str, inspected_info: os.stat_result, max_bytes: int) -> str:
+    """Hash the file the walk inspected — that exact file, or raise ``OSError``.
+
+    Junior Tip [the walk and the open are two moments — security review, 2026-12-03]:
+    ``inspect_stored_path`` proves "no symlink on the way" at the instant it runs.
+    Opening the path again by NAME a moment later trusts that nothing changed in
+    between; if a component was swapped for a symlink in that gap, a plain open would
+    follow it out of the root and hash whatever is there. Three things close the gap:
+    ``O_NOFOLLOW`` refuses a last component that became a symlink; the device+inode
+    comparison requires the opened descriptor to be the very file the walk saw (a
+    swapped DIRECTORY component leads to a different file, so it fails here too); and
+    the hash is read through that same descriptor, so there is no third lookup by name.
+    A mismatch is "unverifiable" for this run, never a wrong answer.
+
+    Junior Tip [O_NONBLOCK]: the walk saw a regular file, but if the name now points at
+    a FIFO a blocking open would hang the turn forever. A non-blocking open returns at
+    once and the regular-file check on the descriptor refuses it; on a regular file the
+    flag changes nothing.
+    """
+    open_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
+    descriptor = os.open(file_path, open_flags)
+    try:
+        handle_info = os.fstat(descriptor)
+        if (handle_info.st_dev, handle_info.st_ino) != (inspected_info.st_dev, inspected_info.st_ino):
+            raise OSError(f"{file_path} is no longer the file that was inspected")
+        if not stat.S_ISREG(handle_info.st_mode) or handle_info.st_size > max_bytes:
+            raise OSError(f"{file_path} changed type or size while being opened")
+        hasher = hashlib.sha256()
+        hashed_bytes = 0
+        while True:
+            chunk = os.read(descriptor, _HASH_READ_CHUNK_BYTES)
+            if not chunk:
+                break
+            hashed_bytes += len(chunk)
+            if hashed_bytes > max_bytes:
+                raise OSError(f"{file_path} grew past the {max_bytes} byte hashing cap while being read")
+            hasher.update(chunk)
+        return hasher.hexdigest()
+    finally:
+        os.close(descriptor)

@@ -24,10 +24,12 @@ package core
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // storedPathState is what the walk learned about a stored path.
@@ -69,4 +71,54 @@ func inspectStoredPath(cleanRoot string, absolutePath string) (storedPathState, 
 		}
 	}
 	return storedPathPresent, componentInfo
+}
+
+// hashInspectedFile hashes the file the walk inspected — that exact file, or nothing.
+//
+// Junior Tip [the walk and the open are two moments — security review, 2026-12-03]:
+// inspectStoredPath proves "no symlink on the way" at the instant it runs. Opening the
+// path again by NAME a moment later trusts that nothing changed in between; if a
+// component was swapped for a symlink in that gap, a plain open would follow it out of
+// the root and hash whatever is there. Three things close the gap: O_NOFOLLOW refuses a
+// last component that became a symlink; os.SameFile requires the opened handle to be the
+// very inode the walk saw (a swapped DIRECTORY component leads to a different file, so
+// it fails here too); and the hash is read through that same handle, so there is no
+// third lookup by name. A mismatch is "unverifiable" for this run, never a wrong answer.
+//
+// Junior Tip [O_NONBLOCK]: the walk saw a regular file, but if the name now points at a
+// FIFO a blocking open would hang the hook forever. Non-blocking open returns at once
+// and the regular-file check on the handle then refuses it; on a regular file the flag
+// changes nothing.
+func hashInspectedFile(filePath string, inspectedInfo os.FileInfo, maxBytes int64) (string, error) {
+	openedFile, openError := os.OpenFile(filePath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if openError != nil {
+		return "", openError
+	}
+	defer openedFile.Close()
+	handleInfo, handleStatError := openedFile.Stat()
+	if handleStatError != nil {
+		return "", handleStatError
+	}
+	if !os.SameFile(inspectedInfo, handleInfo) {
+		return "", fmt.Errorf("%s is no longer the file that was inspected", filePath)
+	}
+	return hashOpenedRegularFile(openedFile, maxBytes)
+}
+
+// inspectedFileHasher is the shape of hashInspectedFile, so a test can stand between the
+// walk and the hash.
+type inspectedFileHasher func(filePath string, inspectedInfo os.FileInfo, maxBytes int64) (string, error)
+
+// hashInspected hashes a walked file through hashInspectedFile.
+//
+// Junior Tip [why the indirection]: the gap between the walk and the open cannot be hit
+// on purpose from outside, so without a seam no test could tell "the evaluation hashes
+// the inspected handle" from "the evaluation opens the name again" — the mutation that
+// reverted to hashing by name survived. The override exists only so a test can swap the
+// file inside that gap; production never sets it.
+func (checkRun *fileRefCheckRun) hashInspected(filePath string, inspectedInfo os.FileInfo) (string, error) {
+	if checkRun.hashOverride != nil {
+		return checkRun.hashOverride(filePath, inspectedInfo, maxFileRefHashBytes)
+	}
+	return hashInspectedFile(filePath, inspectedInfo, maxFileRefHashBytes)
 }

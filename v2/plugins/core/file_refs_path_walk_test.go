@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // file_refs_path_walk_test.go — a stored path is inspected component by component and a
@@ -93,5 +95,114 @@ func TestStoredPathWalk(testContext *testing.T) {
 				subTest.Errorf("unverifiable = %d, want %d", unverifiableCount, testCase.wantUnverifiable)
 			}
 		})
+	}
+}
+
+// inspectedRealFile returns the path and walked info of repo/real/file.txt.
+func inspectedRealFile(testContext *testing.T, repository string) (string, os.FileInfo) {
+	testContext.Helper()
+	inspectedPath := filepath.Join(repository, "real", "file.txt")
+	pathState, inspectedInfo := inspectStoredPath(repository, inspectedPath)
+	if pathState != storedPathPresent {
+		testContext.Fatalf("setup: walk state = %d, want present", pathState)
+	}
+	return inspectedPath, inspectedInfo
+}
+
+func TestHashInspectedFileHashesTheFileTheWalkSaw(testContext *testing.T) {
+	_, repository := symlinkedRepository(testContext)
+	inspectedPath, inspectedInfo := inspectedRealFile(testContext, repository)
+
+	contentHash, hashError := hashInspectedFile(inspectedPath, inspectedInfo, maxFileRefHashBytes)
+
+	if hashError != nil || contentHash != hexSHA256Of("inside") {
+		testContext.Errorf("hash = %q err = %v, want the hash of the inspected file", contentHash, hashError)
+	}
+}
+
+// Security review of 2026-12-03: between the walk and the open, a component can be
+// swapped for a symlink. The hash must then be refused, not taken from the new target.
+func TestHashInspectedFileRefusesAPathSwappedAfterTheWalk(testContext *testing.T) {
+	testContext.Run("the file itself became a symlink to a file outside the root", func(subTest *testing.T) {
+		workspace, repository := symlinkedRepository(subTest)
+		inspectedPath, inspectedInfo := inspectedRealFile(subTest, repository)
+		if removeError := os.Remove(inspectedPath); removeError != nil {
+			subTest.Fatal(removeError)
+		}
+		if linkError := os.Symlink(filepath.Join(workspace, "outside", "present.txt"), inspectedPath); linkError != nil {
+			subTest.Fatal(linkError)
+		}
+		if contentHash, hashError := hashInspectedFile(inspectedPath, inspectedInfo, maxFileRefHashBytes); hashError == nil {
+			subTest.Errorf("hashed %q through a symlink that appeared after the walk", contentHash)
+		}
+	})
+	testContext.Run("a directory on the way became a symlink to a directory outside the root", func(subTest *testing.T) {
+		workspace, repository := symlinkedRepository(subTest)
+		inspectedPath, inspectedInfo := inspectedRealFile(subTest, repository)
+		writeTestFile(subTest, filepath.Join(workspace, "outside", "file.txt"), "outside twin")
+		if renameError := os.Rename(filepath.Join(repository, "real"), filepath.Join(repository, "real-moved")); renameError != nil {
+			subTest.Fatal(renameError)
+		}
+		if linkError := os.Symlink(filepath.Join(workspace, "outside"), filepath.Join(repository, "real")); linkError != nil {
+			subTest.Fatal(linkError)
+		}
+		contentHash, hashError := hashInspectedFile(inspectedPath, inspectedInfo, maxFileRefHashBytes)
+		if hashError == nil {
+			subTest.Errorf("hashed %q from a directory swapped after the walk (outside twin = %q)",
+				contentHash, hexSHA256Of("outside twin"))
+		}
+	})
+	testContext.Run("the name now points at a FIFO: refused at once, never blocks", func(subTest *testing.T) {
+		_, repository := symlinkedRepository(subTest)
+		inspectedPath, inspectedInfo := inspectedRealFile(subTest, repository)
+		if removeError := os.Remove(inspectedPath); removeError != nil {
+			subTest.Fatal(removeError)
+		}
+		if fifoError := syscall.Mkfifo(inspectedPath, 0o600); fifoError != nil {
+			subTest.Skipf("cannot create a FIFO here: %v", fifoError)
+		}
+		finished := make(chan error, 1)
+		go func() {
+			_, hashError := hashInspectedFile(inspectedPath, inspectedInfo, maxFileRefHashBytes)
+			finished <- hashError
+		}()
+		select {
+		case hashError := <-finished:
+			if hashError == nil {
+				subTest.Error("a FIFO was hashed")
+			}
+		case <-time.After(5 * time.Second):
+			subTest.Error("opening a FIFO blocked: the hook would hang")
+		}
+	})
+}
+
+// The evaluation must hash the handle the walk inspected. A file swapped for a symlink in
+// the gap between the two — here by a hasher that does the swap and then calls the real
+// one — must come out unverifiable, even though the outside file has the EXPECTED hash.
+func TestEvaluationRefusesAFileSwappedBetweenTheWalkAndTheHash(testContext *testing.T) {
+	workspace, repository := symlinkedRepository(testContext)
+	swappedPath := filepath.Join(repository, "real", "file.txt")
+	checkRun := newFileRefCheckRun(workspace)
+	swapRan := false
+	checkRun.hashOverride = func(filePath string, inspectedInfo os.FileInfo, maxBytes int64) (string, error) {
+		swapRan = true
+		if removeError := os.Remove(swappedPath); removeError != nil {
+			testContext.Fatal(removeError)
+		}
+		if linkError := os.Symlink(filepath.Join(workspace, "outside", "present.txt"), swappedPath); linkError != nil {
+			testContext.Fatal(linkError)
+		}
+		return hashInspectedFile(filePath, inspectedInfo, maxBytes)
+	}
+
+	stale, unverifiableCount := evaluateFileRefs(
+		[]fileRef{{Root: repository, Path: "real/file.txt", SHA256: hexSHA256Of("outside")}}, checkRun)
+
+	if !swapRan {
+		testContext.Fatal("the evaluation did not hash through the inspected-file path: the swap never ran")
+	}
+	if len(stale) != 0 || unverifiableCount != 1 {
+		testContext.Errorf("stale=%+v unverifiable=%d, want the swapped file to be unverifiable", stale, unverifiableCount)
 	}
 }

@@ -15,7 +15,7 @@ import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from .file_refs import FileRef
 from .file_refs_paths import (
@@ -55,6 +55,9 @@ class FileRefCheckRun:
     home_directories: List[str] = field(default_factory=list)
     hash_by_path: Dict[str, str] = field(default_factory=dict)
     remaining_bytes: int = MAX_FILE_REF_HASH_BYTES_PER_RUN
+    # None = hash_inspected_file. Set only by tests, to stand in the gap between the walk
+    # and the hash (that gap cannot be hit on purpose from outside).
+    hash_override: Optional[Callable[[str, os.stat_result, int], str]] = None
 
     def contains_home(self, cleaned_path: str) -> bool:
         """True when a cleaned path is the home directory or one of its ancestors.

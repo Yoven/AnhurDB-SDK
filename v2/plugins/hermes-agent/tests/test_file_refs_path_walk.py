@@ -7,6 +7,9 @@ OUTSIDE the project existed. These tests mirror ``plugins/core/file_refs_path_wa
 
 from __future__ import annotations
 
+import os
+import threading
+
 import pytest
 
 from file_refs_helpers import load, sha256_of, write_test_file
@@ -85,3 +88,86 @@ def test_stored_path_walk(
 
     assert stale == want_stale, case_name
     assert unverifiable_count == want_unverifiable, case_name
+
+
+@pytest.fixture
+def walk(plugin):
+    return load("file_refs_path_walk")
+
+
+def _inspected_real_file(walk, repository):
+    inspected_path = str(repository / "real" / "file.txt")
+    path_state, inspected_info = walk.inspect_stored_path(str(repository), inspected_path)
+    assert path_state == walk.STORED_PATH_PRESENT
+    return inspected_path, inspected_info
+
+
+def test_hash_inspected_file_hashes_the_file_the_walk_saw(walk, symlinked_repository):
+    _, repository = symlinked_repository
+    inspected_path, inspected_info = _inspected_real_file(walk, repository)
+
+    assert walk.hash_inspected_file(inspected_path, inspected_info, 1 << 20) == sha256_of("inside")
+
+
+def test_a_file_that_became_a_symlink_after_the_walk_is_refused(walk, symlinked_repository):
+    project_directory, repository = symlinked_repository
+    inspected_path, inspected_info = _inspected_real_file(walk, repository)
+    os.remove(inspected_path)
+    os.symlink(project_directory / "outside" / "present.txt", inspected_path)
+
+    with pytest.raises(OSError):
+        walk.hash_inspected_file(inspected_path, inspected_info, 1 << 20)
+
+
+def test_a_directory_swapped_for_a_symlink_after_the_walk_is_refused(walk, symlinked_repository):
+    project_directory, repository = symlinked_repository
+    inspected_path, inspected_info = _inspected_real_file(walk, repository)
+    write_test_file(project_directory / "outside" / "file.txt", "outside twin")
+    os.rename(repository / "real", repository / "real-moved")
+    os.symlink(project_directory / "outside", repository / "real")
+
+    with pytest.raises(OSError):
+        walk.hash_inspected_file(inspected_path, inspected_info, 1 << 20)
+
+
+def test_a_name_that_became_a_fifo_is_refused_at_once(walk, symlinked_repository):
+    _, repository = symlinked_repository
+    inspected_path, inspected_info = _inspected_real_file(walk, repository)
+    os.remove(inspected_path)
+    os.mkfifo(inspected_path)
+    outcome = []
+
+    def hash_the_fifo():
+        try:
+            outcome.append(walk.hash_inspected_file(inspected_path, inspected_info, 1 << 20))
+        except OSError as hash_error:
+            outcome.append(hash_error)
+
+    hashing_thread = threading.Thread(target=hash_the_fifo, daemon=True)
+    hashing_thread.start()
+    hashing_thread.join(timeout=5)
+
+    assert not hashing_thread.is_alive(), "opening a FIFO blocked: the turn would hang"
+    assert isinstance(outcome[0], OSError), "a FIFO was hashed"
+
+
+def test_evaluation_refuses_a_file_swapped_between_the_walk_and_the_hash(trust, evaluate, walk, symlinked_repository):
+    """The outside file has the EXPECTED hash; the swapped file must still be unverifiable."""
+    project_directory, repository = symlinked_repository
+    swapped_path = str(repository / "real" / "file.txt")
+    check_run = trust.new_file_ref_check_run(str(project_directory))
+    swap_ran = []
+
+    def swap_then_hash(file_path, inspected_info, max_bytes):
+        swap_ran.append(file_path)
+        os.remove(swapped_path)
+        os.symlink(project_directory / "outside" / "present.txt", swapped_path)
+        return walk.hash_inspected_file(file_path, inspected_info, max_bytes)
+
+    check_run.hash_override = swap_then_hash
+    ref = load("file_refs").FileRef(str(repository), "real/file.txt", sha256_of("outside"))
+
+    stale_files, unverifiable_count = evaluate.evaluate_file_refs([ref], check_run)
+
+    assert swap_ran, "the evaluation did not hash through the inspected-file path: the swap never ran"
+    assert (stale_files, unverifiable_count) == ([], 1)

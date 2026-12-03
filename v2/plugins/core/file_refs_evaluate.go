@@ -55,6 +55,7 @@ type fileRefCheckRun struct {
 	homeDirectories []string
 	hashByPath      map[string]string // absolute path -> lowercase hex sha256
 	remainingBytes  int64
+	hashOverride    inspectedFileHasher // nil = hashInspectedFile; set only by tests (file_refs_path_walk.go)
 }
 
 // isFilesystemRoot reports whether a cleaned absolute path has no parent ("/").
@@ -283,7 +284,7 @@ func evaluateFileRefs(refs []fileRef, checkRun *fileRefCheckRun) (stale []staleF
 				continue
 			}
 			var hashError error
-			currentHash, hashError = hashFileSHA256(absolutePath)
+			currentHash, hashError = checkRun.hashInspected(absolutePath, fileInfo)
 			if hashError != nil {
 				unverifiableCount++
 				continue

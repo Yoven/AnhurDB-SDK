@@ -244,10 +244,16 @@ def test_each_file_is_hashed_once_per_run(trust, evaluate, make_ref, workspace, 
     repository = make_repository(workspace)
     write_test_file(repository / "shared.txt", "v2")
     hash_calls = []
-    real_hash = evaluate.hash_file_sha256
-    monkeypatch.setattr(evaluate, "hash_file_sha256", lambda file_path: hash_calls.append(file_path) or real_hash(file_path))
+    # 2026-12-03: the evaluation now hashes through hash_inspected_file (the inspected
+    # descriptor) instead of hash_file_sha256 (by name); the counter moved to the run's
+    # hash_override seam. What is asserted — ONE hash for three refs — did not change.
+    real_hash = evaluate.hash_inspected_file
+    check_run = trust.new_file_ref_check_run(str(repository))
+    check_run.hash_override = lambda file_path, inspected_info, max_bytes: (
+        hash_calls.append(file_path) or real_hash(file_path, inspected_info, max_bytes)
+    )
     refs = [make_ref(repository, "shared.txt", "v1"), make_ref(repository, "shared.txt", "v0"), make_ref(repository, "shared.txt", "v2")]
-    stale_files, unverifiable_count = evaluate.evaluate_file_refs(refs, trust.new_file_ref_check_run(str(repository)))
+    stale_files, unverifiable_count = evaluate.evaluate_file_refs(refs, check_run)
     assert len(hash_calls) == 1
     assert [stale.reason for stale in stale_files] == ["changed", "changed"]
 

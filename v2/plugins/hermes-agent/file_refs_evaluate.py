@@ -20,11 +20,11 @@ from .file_refs import (
     MAX_FILE_REF_HASH_BYTES,
     MAX_FILE_REFS_PER_DELTA,
     FileRef,
-    hash_file_sha256,
 )
 from .file_refs_path_walk import (
     STORED_PATH_MISSING,
     STORED_PATH_PRESENT,
+    hash_inspected_file,
     inspect_stored_path,
 )
 from .file_refs_paths import clean_path
@@ -132,7 +132,9 @@ def evaluate_file_refs(refs: List[FileRef], check_run: FileRefCheckRun) -> Tuple
                 unverifiable_count += 1
                 continue
             try:
-                current_hash = hash_file_sha256(absolute_path)
+                # Through the inspected descriptor, never by name again — see hash_inspected_file.
+                hash_inspected = check_run.hash_override or hash_inspected_file
+                current_hash = hash_inspected(absolute_path, file_info, MAX_FILE_REF_HASH_BYTES)
             except (OSError, ValueError):
                 unverifiable_count += 1
                 continue

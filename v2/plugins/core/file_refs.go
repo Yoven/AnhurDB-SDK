@@ -153,12 +153,19 @@ func hashFileSHA256WithLimit(filePath string, maxBytes int64) (string, error) {
 		return "", openError
 	}
 	defer openedFile.Close()
+	return hashOpenedRegularFile(openedFile, maxBytes)
+}
+
+// hashOpenedRegularFile hashes an ALREADY OPENED handle after proving it is a regular
+// file within the cap. Shared by the write side (hashFileSHA256WithLimit) and the read
+// side (hashInspectedFile), so "what may be hashed" has one definition.
+func hashOpenedRegularFile(openedFile *os.File, maxBytes int64) (string, error) {
 	handleInfo, handleStatError := openedFile.Stat()
 	if handleStatError != nil {
 		return "", handleStatError
 	}
 	if !handleInfo.Mode().IsRegular() || handleInfo.Size() > maxBytes {
-		return "", fmt.Errorf("%s changed type or size while being opened", filePath)
+		return "", fmt.Errorf("%s changed type or size while being opened", openedFile.Name())
 	}
 	hasher := sha256.New()
 	copiedBytes, copyError := io.Copy(hasher, io.LimitReader(openedFile, maxBytes+1))
@@ -166,7 +173,7 @@ func hashFileSHA256WithLimit(filePath string, maxBytes int64) (string, error) {
 		return "", copyError
 	}
 	if copiedBytes > maxBytes {
-		return "", fmt.Errorf("%s grew past the %d byte hashing cap while being read", filePath, maxBytes)
+		return "", fmt.Errorf("%s grew past the %d byte hashing cap while being read", openedFile.Name(), maxBytes)
 	}
 	return hex.EncodeToString(hasher.Sum(nil)), nil
 }

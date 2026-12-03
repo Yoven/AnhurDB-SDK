@@ -482,7 +482,8 @@ a non-regular file, a file over 32 MiB or a run that already hashed 64 MiB is sk
 path is inspected one component at a time and **never followed through a symlink**: a file reached
 through one (or a file that is itself a symlink) is unverifiable, with the same silent answer whether
 the link's target exists or not, so a link in the project cannot be used to learn what exists outside
-it (0.3.18). Cost:
+it (0.3.18). The file is then hashed through the very handle that was inspected, so a path swapped
+for a symlink between the inspection and the read is refused instead of followed (0.3.19). Cost:
 one extra read (`POST /api/v1/query`) per qualifying prompt — measured 0.31–0.39 s at the median,
 3 of 30 samples between 1.2 and 1.4 s, on 2026-12-02 — under its own 1.5 s budget, **failing open**
 (past the budget the block renders without notes). One log line per prompt reports the flag rate:

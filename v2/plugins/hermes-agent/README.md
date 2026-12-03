@@ -252,7 +252,8 @@ below it, or a repository that contains it, and never for `/`, the home director
 folder above it. A ref that cannot be proven safe is "unverifiable" and stays silent.
 A stored path is inspected one component at a time and never followed through a symlink: a
 file reached through one is unverifiable, with the same answer whether the link's target
-exists or not.
+exists or not. The file is hashed through the descriptor that was inspected, so a path
+swapped for a symlink in between is refused, not followed.
 
 The Claude Code plugin (`plugins/core`) writes and checks the same format with the same
 limits, so a memory written by either plugin is checked by the other.
