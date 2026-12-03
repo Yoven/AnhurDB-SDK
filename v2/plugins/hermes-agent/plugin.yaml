@@ -7,7 +7,7 @@
 # so the directory, this manifest, and the config key all read `anhurdb`.
 # See README.md → Install.
 name: anhurdb
-version: 1.0.2
+version: 1.1.0
 description: "AnhurDB sovereign long-term memory — one Hermes session = one AnhurDB session, hybrid recall per turn, and a durable on-disk queue so a turn is never dropped."
 author: "Anhur — Yoven"
 
@@ -19,11 +19,17 @@ author: "Anhur — Yoven"
 kind: exclusive
 
 # Installed by `hermes memory setup` (hermes_cli/memory_setup.py:_install_dependencies).
-# The AnhurDB SDK itself is NOT listed: it is not resolvable from the public
-# index in every environment, so the README documents the explicit install and
-# is_available() reports its absence LOUDLY instead of failing at import time.
+# The AnhurDB SDK itself is NOT listed: it is not on PyPI, and Hermes' package
+# manager drops direct-URL requirements (pm/plugin_declarations.py,
+# applicable_requirements), so listing the wheel URL here would install nothing.
+# The plugin instead uses the SDK installed in the environment or, failing that,
+# the one in the same checkout (sdk_locator.py), and is_available() reports its
+# absence LOUDLY. pydantic and requests are the SDK's own dependencies: listed so
+# the checkout fallback always finds them.
 pip_dependencies:
   - aiohttp
+  - pydantic
+  - requests
 
 requires_env:
   - ANHUR_API_KEY

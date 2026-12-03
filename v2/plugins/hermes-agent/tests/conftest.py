@@ -25,6 +25,8 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
+from fake_file_routes import handle_extra_post, handle_patch, install_file_routes_state
+
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
 USER_NAMESPACE = "_hermes_user_memory"
 PLUGIN_PACKAGE_NAME = f"{USER_NAMESPACE}.anhurdb"
@@ -115,6 +117,7 @@ class FakeAnhurDBState:
             "stats": {"total_records": 42, "sessions": 3},
         }
         self.request_log: List[str] = []
+        install_file_routes_state(self)  # PATCH / upload / query recording (fake_file_routes.py)
 
     def ingested_for(self, session_id: str) -> List[str]:
         return [
@@ -133,9 +136,11 @@ def _make_handler(state: FakeAnhurDBState):
 
         def _read_json_body(self) -> Dict[str, Any]:
             content_length = int(self.headers.get("Content-Length") or 0)
+            self.raw_body = b""
             if content_length <= 0:
                 return {}
             raw_body = self.rfile.read(content_length)
+            self.raw_body = raw_body  # multipart uploads need the untouched bytes
             try:
                 return json.loads(raw_body.decode("utf-8"))
             except ValueError:
@@ -196,7 +201,13 @@ def _make_handler(state: FakeAnhurDBState):
                 )
                 return
 
+            if handle_extra_post(self, state, path, body):
+                return
+
             self._respond(404, {"error": f"no fake route for {path}"})
+
+        def do_PATCH(self) -> None:  # noqa: N802 (stdlib naming)
+            handle_patch(self, state, self.path.split("?")[0], self._read_json_body())
 
         def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
             path = self.path.split("?")[0]

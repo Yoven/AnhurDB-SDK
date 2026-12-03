@@ -42,3 +42,29 @@ def test_install_hint_is_a_published_wheel_not_a_bare_package_name(plugin_module
     assert runtime_url.endswith(".whl")
     verify_source = (PLUGIN_DIR / "verify.py").read_text(encoding="utf-8")
     assert "-m pip install anhurdb'" not in verify_source
+
+
+def test_install_hint_names_the_running_interpreter_not_a_fixed_venv(
+    make_provider, plugin_modules, monkeypatch
+):
+    """The hint must point at the Python that is RUNNING the plugin.
+
+    Junior Tip [the hint that sent people to a dead venv, 2026-12-03]: the hint used
+    to hard-code ``~/.hermes/hermes-agent/venv/bin/pip``. Hermes moved its environment
+    (a managed Python 3.14 under ``~/.hermes/installs/``), so following the hint
+    installed the SDK where Hermes never looks and memory stayed off. The only path
+    that cannot go stale is the interpreter executing this very code.
+    """
+    import sys
+
+    monkeypatch.setattr(
+        plugin_modules["sdk_runtime"].AnhurRuntime,
+        "probe_sdk",
+        staticmethod(lambda: "ModuleNotFoundError: No module named 'anhurdb'"),
+    )
+    provider = make_provider(url="http://127.0.0.1:9")
+
+    assert provider.is_available() is False
+    assert sys.executable in provider.availability_reason
+    assert "hermes-agent/venv" not in provider.availability_reason
+    assert plugin_modules["sdk_runtime"].SDK_WHEEL_URL in provider.availability_reason

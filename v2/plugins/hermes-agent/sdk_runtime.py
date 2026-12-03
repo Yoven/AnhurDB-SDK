@@ -27,6 +27,8 @@ import threading
 from typing import Any, Callable, Dict, List, Optional
 
 from .config import AnhurPluginConfig
+from .sdk_locator import ensure_sdk_on_path
+from .sdk_results import first_record_id, normalise_hit
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,7 @@ class AnhurRuntime:
         Import-only, no network, no client construction: safe to call from
         ``is_available()``, which Hermes invokes during discovery.
         """
+        ensure_sdk_on_path()  # falls back to the checkout's SDK when the environment lost it
         try:
             import anhurdb  # noqa: F401,PLC0415 (lazy on purpose — see config.py)
         except Exception as import_error:  # noqa: BLE001
@@ -220,14 +223,18 @@ class AnhurRuntime:
         client = await self._ensure_client()
         await client.create_session(session_id=session_id)
 
-    def ingest_turn(self, session_id: str, content: str) -> None:
-        """Persist one turn under ``session_id``. Raises on any failure."""
+    def ingest_turn(self, session_id: str, content: str) -> Optional[int]:
+        """Persist one turn under ``session_id``; return the created record id.
+
+        Raises on any failure. ``None`` means the server did not say which record it
+        created (never "record zero"): the file-reference feature skips such a chunk.
+        """
         cleaned_session_id = (session_id or "").strip()
         if not cleaned_session_id:
             raise AnhurRuntimeError("ingest_turn called without a session id")
         self.register_session(cleaned_session_id)
         try:
-            self._run(
+            return self._run(
                 lambda: self._ingest(cleaned_session_id, content),
                 self._config.http_timeout_seconds + 5,
             )
@@ -238,14 +245,15 @@ class AnhurRuntime:
             self._registered_session_ids.discard(cleaned_session_id)
             raise
 
-    async def _ingest(self, session_id: str, content: str) -> None:
+    async def _ingest(self, session_id: str, content: str) -> Optional[int]:
         client = await self._ensure_client()
         # Junior Tip [session_id SEMPRE explícito]: ``create_session`` muda o
         # ``_session_uuid`` interno do cliente como efeito colateral, e este
         # runtime é compartilhado por turnos de sessões diferentes (gateway,
         # grupos). Passar o id explicitamente faz a escrita não depender desse
         # estado compartilhado — um turno nunca herda a sessão do vizinho.
-        await client.add(content, mode="ingest", session_id=session_id)
+        add_result = await client.add(content, mode="ingest", session_id=session_id)
+        return first_record_id(add_result)
 
     def search_memories(
         self,
@@ -268,21 +276,7 @@ class AnhurRuntime:
     async def _search(self, query: str, limit: int) -> List[Dict[str, Any]]:
         client = await self._ensure_client()
         hits = await client.search(query, [_SESSION_WILDCARD], limit=limit)
-        normalised: List[Dict[str, Any]] = []
-        for hit in hits:
-            record = getattr(hit, "record", None)
-            if record is None:
-                continue
-            normalised.append(
-                {
-                    "id": getattr(record, "id", 0),
-                    "type": getattr(record, "type", ""),
-                    "summary": getattr(record, "summary", ""),
-                    "similarity": getattr(hit, "similarity", 0.0),
-                    "session": getattr(record, "uuid", ""),
-                }
-            )
-        return normalised
+        return [hit_dict for hit_dict in map(normalise_hit, hits) if hit_dict is not None]
 
     def search_by_type(
         self,
@@ -304,17 +298,7 @@ class AnhurRuntime:
         hits = await client.search(
             query, [_SESSION_WILDCARD], limit=limit, type_filter=memory_type
         )
-        return [
-            {
-                "id": getattr(hit.record, "id", 0),
-                "type": getattr(hit.record, "type", ""),
-                "summary": getattr(hit.record, "summary", ""),
-                "similarity": getattr(hit, "similarity", 0.0),
-                "session": getattr(hit.record, "uuid", ""),
-            }
-            for hit in hits
-            if getattr(hit, "record", None) is not None
-        ]
+        return [hit_dict for hit_dict in map(normalise_hit, hits) if hit_dict is not None]
 
     def fetch_profile(self, timeout_seconds: float) -> Dict[str, Any]:
         """Container-scoped profile (decisions, facts, preferences, topics)."""

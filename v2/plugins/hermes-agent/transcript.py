@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Sequence
 
 from .memory_queue import BacklogSummary
+from .stale_warning import STALE_NOTE_SENTENCE, render_stale_warning
 
 # Opening/closing markers of the block injected into the model context. Kept
 # identical to the Claude Code plugin so a person reading either transcript
@@ -159,14 +160,25 @@ def format_recall_block(
     lines.extend(warning_lines)
     if hits:
         lines.append(f"Relevant long-term memories for: {query.strip()[:200]}")
+        hit_lines: List[str] = []
+        any_stale_line = False
         for hit in hits:
             summary = str(hit.get("summary", "") or "").strip().replace("\n", " ")
             if not summary:
                 continue
-            lines.append(
+            # Junior Tip [the warning goes AFTER the similarity text]: it is the part
+            # of the line that changes what the model should trust, and it is "" for a
+            # hit that is not stale, so a block without stale hits is byte-identical
+            # to the block this function produced before the feature existed.
+            stale_warning = render_stale_warning(hit.get("stale_files") or [])
+            any_stale_line = any_stale_line or bool(stale_warning)
+            hit_lines.append(
                 f"- [{hit.get('type', 'memory')}] {summary} "
-                f"(similarity {float(hit.get('similarity', 0.0)):.2f})"
+                f"(similarity {float(hit.get('similarity', 0.0)):.2f}){stale_warning}"
             )
+        if any_stale_line:
+            lines.append(STALE_NOTE_SENTENCE)  # only when a RENDERED line carries a warning
+        lines.extend(hit_lines)
     lines.append("</anhur-recall>")
     return "\n".join(lines)
 

@@ -45,12 +45,24 @@ supported one. The two are unrelated code with unrelated formats.
 
 The plugin talks to AnhurDB through the official Python SDK. It is **not** in
 `plugin.yaml`'s `pip_dependencies` (it is not on PyPI; releases ship on GitHub),
-so install it explicitly, into the interpreter that runs `hermes`:
+so install it explicitly, into the interpreter that runs `hermes`. Do not guess
+the path: Hermes has moved its environment between versions (the old
+`~/.hermes/hermes-agent/venv` is no longer the one in use). Ask the running Hermes:
 
 ```bash
-~/.hermes/hermes-agent/venv/bin/python -m pip install \
+HERMES_PYTHON="$(tr '\0' ' ' < /proc/$(pgrep -f 'hermes_cli.main' | head -n 1)/cmdline | cut -d' ' -f1)"
+uv pip install --python "$HERMES_PYTHON" \
   https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
 ```
+
+A Hermes update can rebuild that environment and drop the SDK. When that happens
+the plugin log prints the exact install line again, with the right interpreter.
+
+**Installed from a checkout? You can skip this step.** When the plugin directory is this
+repository (or a symlink into it), the SDK source sits two directories away
+(`v2/python`), and the plugin uses it whenever the environment has no `anhurdb`. An SDK
+installed in the environment always wins. This is what keeps memory working after a
+Hermes update rebuilds its environment.
 
 That is the published wheel of the SDK version this plugin is tested against.
 If you are developing the SDK, install your checkout instead with

@@ -18,8 +18,10 @@ proven, the turn is quarantined rather than attributed to a neighbour.
 from __future__ import annotations
 
 import logging
+import os
 import sys
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 from .config import (
     AnhurPluginConfig,
@@ -27,9 +29,19 @@ from .config import (
     load_plugin_config,
     log_diagnostic,
 )
+from .config_schema import build_config_schema
 from .delivery_retry import deliver_with_retry
+from .file_refs_paths import read_working_directory
+from .file_refs_runtime import FileRefsGateway
+from .file_refs_sync import (
+    deliver_capturing_record_id,
+    publish_turn_file_refs,
+    snapshot_turn_file_refs,
+)
+from .host_base import USING_FALLBACK_BASE, _MemoryProviderBase
 from .memory_queue import BacklogSummary, DurableTurnQueue, QueueWriteError
 from .queue_store import StateQueue
+from .recall_file_refs import annotate_stale_hits
 from .schemas import MEMORY_TOOL_SCHEMAS
 from .sdk_runtime import SDK_WHEEL_URL, AnhurRuntime, AnhurRuntimeError
 from .tools import dispatch as dispatch_memory_tool
@@ -44,30 +56,6 @@ from .transcript import (
 logger = logging.getLogger(__name__)
 
 PROVIDER_NAME = "anhurdb"
-
-try:
-    from agent.memory_provider import MemoryProvider as _MemoryProviderBase
-
-    USING_FALLBACK_BASE = False
-except Exception:  # noqa: BLE001 — running outside the Hermes runtime
-
-    class _MemoryProviderBase:  # type: ignore[no-redef]
-        """Stand-in base used when the Hermes runtime is not importable.
-
-        Junior Tip [por que existe um fallback, e por que ele GRITA se for
-        usado dentro do Hermes]: este plugin mora no repositório do SDK do
-        AnhurDB, onde ``agent.memory_provider`` não existe — sem o fallback,
-        não haveria como testar o provider fora do host, e um plugin sem teste
-        é o plugin que passou 12,8 dias quebrado. Mas um fallback silencioso é
-        pior que o problema: se o host renomear o módulo, herdaríamos de um
-        stub, ``issubclass(attr, MemoryProvider)`` falharia no loader e o
-        provider sumiria de novo em silêncio. Por isso ``is_available()``
-        detecta "estou rodando dentro do Hermes com a base errada" e reporta
-        ALTO.
-        """
-
-    USING_FALLBACK_BASE = True
-
 
 class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-type]
     """AnhurDB-backed long-term memory for the Hermes Agent."""
@@ -102,6 +90,11 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         self._availability_reason = ""
         self._reported_problems: set = set()
         self._last_backlog = BacklogSummary()
+        # Working directory the file-reference feature trusts; read at CALL time,
+        # injectable so tests need no os.chdir (the host's agent_workspace kwarg is a
+        # label, not a path).
+        self._working_directory: Callable[[], str] = os.getcwd
+        self._file_refs_log: Callable[[str], None] = lambda message: self._log(logging.INFO, message)
 
         if self._config is not None:
             # Junior Tip [StateQueue apresenta a MESMA interface do DurableTurnQueue,
@@ -170,8 +163,10 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         if sdk_problem:
             self._availability_reason = (
                 f"the AnhurDB Python SDK is not importable ({sdk_problem}). "
-                "Install it into the Hermes environment: "
-                f"`~/.hermes/hermes-agent/venv/bin/pip install {SDK_WHEEL_URL}`."
+                # sys.executable, never a fixed venv path: Hermes moved its environment
+                # once (2026-11) and the old hard-coded path sent people to a dead venv.
+                "Install it into the Python that runs Hermes: "
+                f"`uv pip install --python {sys.executable} {SDK_WHEEL_URL}`."
             )
             self._report_problem("sdk", self._availability_reason)
             return False
@@ -331,10 +326,20 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
                 self._queue_turn(target_session_id, chunk)
             return
 
+        # Junior Tip [fingerprint BEFORE the network, 2026-12-02]: the hash must describe
+        # the file right after this turn; every call below takes long enough for the
+        # user to edit it again. It never raises and never changes what is delivered.
+        working_directory = read_working_directory(self._working_directory)
+        turn_file_refs = snapshot_turn_file_refs(
+            messages, working_directory, target_session_id, self._file_refs_log
+        )
+
         # Drain the OLD backlog before adding this turn, so recovered memories
         # keep their original ordering.
         self._last_backlog = self._drain_queue()
 
+        delivered_record_ids: List[int] = []
+        every_chunk_delivered = True
         for chunk in chunks:
             # Junior Tip [3 tentativas ANTES do disco, 2026-07-31]: gravar local é
             # último recurso. Um blip — eleição de líder, reconexão, 503 de deploy —
@@ -347,19 +352,30 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
             # de falha — inclusive um bug nosso — termine com o turno só na memória
             # do processo. Isso continua valendo: o outcome só é sucesso quando o
             # AnhurDB aceitou; qualquer outra coisa vira fila e log alto.
-            outcome = deliver_with_retry(
-                lambda pinned_chunk=chunk: self._runtime.ingest_turn(
-                    target_session_id, pinned_chunk
-                )
+            outcome, created_record_id = deliver_capturing_record_id(
+                self._runtime.ingest_turn, target_session_id, chunk
             )
-            if not outcome.delivered:
-                self._report_problem(
-                    "ingest",
-                    f"AnhurDB write failed after {outcome.attempts_made} attempt(s) "
-                    f"({outcome.terminality_label}: {outcome.error}) — the turn is "
-                    "queued on disk and retried on the next turn",
-                )
-                self._queue_turn(target_session_id, chunk)
+            if outcome.delivered:
+                if created_record_id:
+                    delivered_record_ids.append(created_record_id)
+                continue
+            every_chunk_delivered = False
+            self._report_problem(
+                "ingest",
+                f"AnhurDB write failed after {outcome.attempts_made} attempt(s) "
+                f"({outcome.terminality_label}: {outcome.error}) — the turn is "
+                "queued on disk and retried on the next turn",
+            )
+            self._queue_turn(target_session_id, chunk)
+
+        # Junior Tip [refs only for a turn delivered DIRECTLY]: a chunk that was queued
+        # is replayed later, when the file on disk is no longer this turn's file — its
+        # hash would make the memory lie. The queue-drain path never reaches here.
+        if every_chunk_delivered:
+            publish_turn_file_refs(
+                FileRefsGateway(self._runtime), target_session_id, working_directory,
+                delivered_record_ids, turn_file_refs, self._file_refs_log,
+            )
 
     def _build_chunks(self, session_id: str, turn_text: str) -> List[str]:
         """Header + body for every piece of the turn. Nothing is truncated."""
@@ -422,6 +438,7 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         cleaned_query = (query or "").strip()
         if not cleaned_query or not self.is_available() or self._runtime is None:
             return format_recall_block(cleaned_query, [], backlog)
+        prefetch_deadline = time.monotonic() + self._config.prefetch_timeout_seconds
         try:
             hits = self._runtime.search_memories(
                 cleaned_query,
@@ -433,6 +450,10 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
                 "prefetch", f"recall failed ({recall_error}) — no memory injected"
             )
             return format_recall_block(cleaned_query, [], backlog)
+        annotate_stale_hits(
+            FileRefsGateway(self._runtime), hits, read_working_directory(self._working_directory),
+            prefetch_deadline, self._file_refs_log,
+        )
         return format_recall_block(cleaned_query, hits, backlog)
 
     def get_tool_schemas(self) -> List[Dict[str, Any]]:
@@ -448,37 +469,8 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
     # -- setup / operations --------------------------------------------------
 
     def get_config_schema(self) -> List[Dict[str, Any]]:
-        """Fields collected by ``hermes memory setup``.
-
-        Every field carries ``env_var``, so the wizard writes them to
-        ``~/.hermes/.env`` and ``save_config`` stays a no-op — the contract the
-        ABC documents for env-only providers.
-        """
-        return [
-            {
-                "key": "api_key",
-                "description": "AnhurDB tenant API key (never the master key)",
-                "secret": True,
-                "required": True,
-                "env_var": "ANHUR_API_KEY",
-                "url": "https://anhurdb.yoven.ai",
-            },
-            {
-                "key": "url",
-                "description": "AnhurDB endpoint",
-                "env_var": "ANHUR_URL",
-                "default": self._config.url if self._config else "",
-            },
-            {
-                "key": "container",
-                "description": (
-                    "Memory profile (container tag) within the tenant — keep it "
-                    "stable across sessions"
-                ),
-                "env_var": "ANHUR_CONTAINER",
-                "default": self._config.container if self._config else "",
-            },
-        ]
+        """Fields collected by ``hermes memory setup`` (see ``config_schema``)."""
+        return build_config_schema(self._config)
 
     def backup_paths(self) -> List[str]:
         """State kept OUTSIDE HERMES_HOME, so ``hermes backup`` includes it.

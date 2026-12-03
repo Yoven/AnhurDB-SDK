@@ -29,12 +29,26 @@ conversation.
 ### 1. Install the AnhurDB Python SDK into the Hermes environment
 
 The plugin dogfoods the official SDK (`anhurdb`), and Hermes runs from its own
-virtualenv, so the SDK must be importable **there**:
+Python environment, so the SDK must be importable **there**. Do not guess the
+path: Hermes has moved its environment between versions. Ask the running Hermes
+which interpreter it uses, then install into that one:
 
 ```bash
-~/.hermes/hermes-agent/venv/bin/pip install \
+HERMES_PYTHON="$(tr '\0' ' ' < /proc/$(pgrep -f 'hermes_cli.main' | head -n 1)/cmdline | cut -d' ' -f1)"
+uv pip install --python "$HERMES_PYTHON" \
   https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
 ```
+
+With no Hermes running, the plugin itself tells you: its log prints the exact
+`uv pip install --python <interpreter> …` line the first time the SDK is missing.
+A Hermes update can rebuild that environment and drop the SDK; the same log line
+comes back when it does.
+
+**Installed from a checkout? You can skip this step.** When the plugin directory is this
+repository (or a symlink into it), the SDK source sits two directories away
+(`v2/python`), and the plugin uses it whenever the environment has no `anhurdb`. An SDK
+installed in the environment always wins. This is what keeps memory working after a
+Hermes update rebuilds its environment.
 
 The SDK is not on PyPI, so `pip install anhurdb` does not work; use the release
 wheel above. Working on the SDK itself? Install your checkout instead:
@@ -206,6 +220,50 @@ dialogue (`USER:` / `ASSISTANT:`) is persisted. The raw `messages` list with
 tool calls and tool results is available and intentionally **not** stored —
 the AnhurDB extraction pipeline is calibrated on clean dialogue. The sibling
 plugin's `ANHUR_INCLUDE_TOOLS=calls` behaviour has no equivalent here yet.
+
+---
+
+## File references and document attachments
+
+What is recorded. When a turn edits files with `write_file` or `patch`, the plugin
+fingerprints each file (sha256) right after the turn and stores
+`metadata.file_refs = [{root, path, sha256, upload_record_id?}]` on the episodic
+record(s) that turn created. `root` is the nearest folder holding `.git`, or the
+file's own folder. At most 50 refs per turn; files over 32 MiB are not hashed.
+
+What is uploaded. Each edited **document** (`.md .markdown .txt .rst .adoc .pdf .docx`)
+is uploaded as an attachment of the turn's first episodic record, at most 5 per turn,
+128 KiB each, within a 10 s budget. The id of the attachment is stored as
+`upload_record_id` on that file's ref. Code is never uploaded. A document is also
+skipped when any part of its path starts with `.`, when its name contains `secret`,
+`credential`, `password`, `passwd`, `token`, `apikey`, `api_key`, `api-key`, `private`
+or `id_rsa`, when it is not inside the session's working directory, or when it changed
+between the fingerprint and the upload.
+
+What recall does. In `prefetch`, a recalled memory whose source turn edited a file that
+now differs on disk (or is gone) gets ` ⚠ edited when this was written, differs on disk
+now: <paths>` after its similarity text, and the block gains one explanatory line. A
+block with no such memory is unchanged. If the lookup is slow or fails, the block comes
+out without warnings and one log line says why.
+
+The trust rule, in two sentences. Stored refs come from the tenant, so they are never
+trusted: the disk is touched only for a root that is the working directory, something
+below it, or a repository that contains it, and never for `/`, the home directory or any
+folder above it. A ref that cannot be proven safe is "unverifiable" and stays silent.
+
+The Claude Code plugin (`plugins/core`) writes and checks the same format with the same
+limits, so a memory written by either plugin is checked by the other.
+
+Limits:
+
+- Only edits made through `write_file` and `patch` are seen. A `patch` in V4A mode
+  (no `path`), shell commands and other tools are not.
+- A new version of a document does not replace the old attachment. The old one stays,
+  and the ⚠ warning is what tells you the file moved on.
+- Nothing is recorded or uploaded for a turn that was queued on disk, or when the turn
+  is replayed later: the file on disk is no longer that turn's file.
+- Relative tool paths are resolved against the process working directory. That is right
+  for a local backend and wrong for a remote one.
 
 ---
 
