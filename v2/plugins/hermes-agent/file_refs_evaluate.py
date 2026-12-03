@@ -22,12 +22,13 @@ from .file_refs import (
     FileRef,
     hash_file_sha256,
 )
-from .file_refs_trust import (
-    FileRefCheckRun,
-    resolves_inside_root,
-    validated_ref_path,
+from .file_refs_path_walk import (
+    STORED_PATH_MISSING,
+    STORED_PATH_PRESENT,
+    inspect_stored_path,
 )
 from .file_refs_paths import clean_path
+from .file_refs_trust import FileRefCheckRun, validated_ref_path
 
 # The two reasons a memory is flagged.
 STALE_REASON_CHANGED = "changed"
@@ -114,12 +115,12 @@ def evaluate_file_refs(refs: List[FileRef], check_run: FileRefCheckRun) -> Tuple
         if not root_is_directory:
             unverifiable_count += 1
             continue
-        try:
-            file_info = os.stat(absolute_path)
-        except FileNotFoundError:
+        # Component by component, never through a symlink — see file_refs_path_walk.
+        path_state, file_info = inspect_stored_path(clean_path(ref.root), absolute_path)
+        if path_state == STORED_PATH_MISSING:
             stale_files.append(StaleFile(display_path=ref.path, reason=STALE_REASON_REMOVED))
             continue
-        except (OSError, ValueError):
+        if path_state != STORED_PATH_PRESENT or file_info is None:
             unverifiable_count += 1
             continue
         if not stat.S_ISREG(file_info.st_mode) or file_info.st_size > MAX_FILE_REF_HASH_BYTES:
@@ -127,7 +128,7 @@ def evaluate_file_refs(refs: List[FileRef], check_run: FileRefCheckRun) -> Tuple
             continue
         current_hash = check_run.hash_by_path.get(absolute_path)
         if current_hash is None:
-            if file_info.st_size > check_run.remaining_bytes or not resolves_inside_root(ref.root, absolute_path):
+            if file_info.st_size > check_run.remaining_bytes:
                 unverifiable_count += 1
                 continue
             try:

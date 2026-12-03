@@ -7,8 +7,6 @@ package core
 
 import (
 	"encoding/hex"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -264,13 +262,14 @@ func evaluateFileRefs(refs []fileRef, checkRun *fileRefCheckRun) (stale []staleF
 			unverifiableCount++
 			continue
 		}
-		fileInfo, statError := os.Stat(absolutePath)
-		if statError != nil {
-			if errors.Is(statError, fs.ErrNotExist) {
-				stale = append(stale, staleFile{displayPath: ref.Path, reason: staleReasonRemoved})
-			} else {
-				unverifiableCount++
-			}
+		// Component by component, never through a symlink — see file_refs_path_walk.go.
+		pathState, fileInfo := inspectStoredPath(filepath.Clean(ref.Root), absolutePath)
+		if pathState == storedPathMissing {
+			stale = append(stale, staleFile{displayPath: ref.Path, reason: staleReasonRemoved})
+			continue
+		}
+		if pathState != storedPathPresent {
+			unverifiableCount++
 			continue
 		}
 		if !fileInfo.Mode().IsRegular() || fileInfo.Size() > maxFileRefHashBytes {
@@ -279,7 +278,7 @@ func evaluateFileRefs(refs []fileRef, checkRun *fileRefCheckRun) (stale []staleF
 		}
 		currentHash, cached := checkRun.hashByPath[absolutePath]
 		if !cached {
-			if fileInfo.Size() > checkRun.remainingBytes || !resolvesInsideRoot(ref.Root, absolutePath) {
+			if fileInfo.Size() > checkRun.remainingBytes {
 				unverifiableCount++
 				continue
 			}

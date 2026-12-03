@@ -250,6 +250,9 @@ The trust rule, in two sentences. Stored refs come from the tenant, so they are 
 trusted: the disk is touched only for a root that is the working directory, something
 below it, or a repository that contains it, and never for `/`, the home directory or any
 folder above it. A ref that cannot be proven safe is "unverifiable" and stays silent.
+A stored path is inspected one component at a time and never followed through a symlink: a
+file reached through one is unverifiable, with the same answer whether the link's target
+exists or not.
 
 The Claude Code plugin (`plugins/core`) writes and checks the same format with the same
 limits, so a memory written by either plugin is checked by the other.
