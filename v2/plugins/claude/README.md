@@ -484,6 +484,31 @@ one extra read (`POST /api/v1/query`) per qualifying prompt — measured 0.31–
 (past the budget the block renders without notes). One log line per prompt reports the flag rate:
 `turn-recall: file-refs candidates=… with_refs=… flagged=… unverifiable_refs=… lookup=…`.
 
+**Documents become attachments.** When a turn edits a *document*, `persist` also uploads it to
+AnhurDB as an attachment of the first memory that turn created, and stores the attachment's id as
+`upload_record_id` on that file's reference. AnhurDB then reads the document and extracts chapters and
+facts from it.
+
+- **This sends the document's content to your AnhurDB endpoint.** Code is never sent this way; only
+  its hash is. Each attachment also costs extraction work on the server and counts as records of
+  the session.
+- **What is uploaded:** files ending in `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.pdf` or `.docx`.
+- **What is never uploaded:** code of any kind; any path with a component that starts with `.`;
+  files whose name contains `secret`, `credential`, `password`, `passwd`, `token`, `apikey`,
+  `api_key`, `api-key`, `private` or `id_rsa`; files outside the session's project (the same
+  rule that decides which stored references are checked); files that leave the project through a
+  symlink; files over 128 KiB; and anything past the first 5 documents of a turn.
+- **Only the bytes that were hashed.** The file is read again, hashed, and uploaded only if the hash
+  equals the one stored in the reference. If you kept editing in the meantime, nothing is uploaded.
+- **Each edited version is a separate attachment.** A new version never replaces the old one. The
+  older attachments are exactly the ones the `⚠` line flags as "differs on disk now".
+- **Failing is cheap.** The whole upload step has a 10 second budget and stops at the first failed
+  upload. A skipped or failed upload costs the attachment only: the turn is still saved, nothing is
+  queued, and the reference is stored without an `upload_record_id`. The log says why in one
+  `file-upload: skipped …` line.
+- **Nothing is uploaded on reconciliation.** That path re-sends a turn hours later, when the file on
+  disk is no longer the file of that turn.
+
 **Compaction** (`precompact`, on `PreCompact`). Claude Code gives `PreCompact` no way to add context
 — its stdout becomes *instructions for the summariser*, so this hook prints nothing. It resets the
 per-turn dedupe (the records it hid may be gone from the compacted context) and persists the
@@ -578,6 +603,9 @@ nothing has been distilled yet.
   edits are missed — measured on 2026-12-02 in one such session: 2 edit-tool calls against 64 `Bash`
   calls in the main thread, and a subagent that wrote 9 files with no edit-tool call at all. Absence
   of a ⚠ note therefore never means "this memory is current".
+- **A new version does not replace the previous attachment.** Edit a document five times and AnhurDB
+  holds five attachments. Only edits made through the edit tools are seen, so a document changed with
+  `Bash` or by a subagent is never uploaded.
 - **File references are coarse and partial by design.** Every memory born from a turn is flagged when
   *any* file that turn edited changes (the turn, not the sentence, is the unit). `consolidated`, `hub`
   and `router` records are not checked; a turn that went through the offline queue, and every memory

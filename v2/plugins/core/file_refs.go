@@ -29,6 +29,8 @@ type fileRef struct {
 	Root   string `json:"root"`   // absolute path of the repository root (dir holding .git), or the file's own directory when there is no repository
 	Path   string `json:"path"`   // path relative to Root, slash-separated
 	SHA256 string `json:"sha256"` // hex sha256 of the file content at persist time
+	// UploadRecordID is the root record id of the attachment uploaded for this file (document_upload.go); 0 = not uploaded.
+	UploadRecordID int64 `json:"upload_record_id,omitempty"`
 }
 
 // fileRefsMetadataKey is the metadata key under which the refs are stored. Verified

@@ -124,7 +124,9 @@ func persistHookInput(ctx context.Context, cfg config, mem *client.Memory, input
 		markDeliveryConfirmed(cfg, sessionID, len(lines))
 	}
 	logLine(cfg, fmt.Sprintf("persist: lines %d-%d (session=%s)", last+1, len(lines), sessionID))
-	// DEPOIS da confirmação e do log, de propósito — ver deliverSessionText.
+	// DEPOIS da confirmação e do log, de propósito — ver deliverSessionText. Os uploads
+	// de documentos vêm ANTES do PATCH para que UMA só chamada leve refs e ids.
+	fileRefs = uploadEditedDocuments(ctx, cfg, mem, sessionID, sessionWorkingDirectory(input.Cwd), deliveredRecordIDs, fileRefs)
 	attachFileRefsToRecords(ctx, cfg, mem, sessionID, deliveredRecordIDs, fileRefs)
 }
 

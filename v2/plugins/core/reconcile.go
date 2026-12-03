@@ -136,7 +136,8 @@ func reconcileSession(ctx context.Context, cfg config, mem *client.Memory, sessi
 	// dias depois do turno. Hashear o arquivo AGORA gravaria o estado de hoje como se
 	// fosse o do momento da conversa, e o aviso de "mudou desde então" nunca dispararia
 	// — um falso "está em dia". Sem referência é melhor que referência errada. Por isso
-	// os ids devolvidos são ignorados aqui.
+	// os ids devolvidos são ignorados aqui. Pelo mesmo motivo NENHUM documento é enviado
+	// como anexo (document_upload.go): o arquivo em disco já não é o arquivo daquele turno.
 	if allDelivered, _ := deliverSessionText(ctx, cfg, mem, sessionID, missingText); allDelivered {
 		markDeliveryConfirmed(cfg, sessionID, len(archivedLines))
 		logLine(cfg, fmt.Sprintf("reconcile: recovered %d line(s)", recoveredLineCount))
