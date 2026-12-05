@@ -164,12 +164,18 @@ func decodeScopeErrorBody(body []byte) scopeErrorWireBody {
 // The caller passes the UNTRUNCATED body: the partial-delete legs can exceed the
 // 500-character excerpt used in messages.
 func scopeErrorFromResponse(statusCode int, body []byte) error {
-	if statusCode != 409 && statusCode != 500 {
+	if statusCode != 400 && statusCode != 409 && statusCode != 500 {
 		return nil
 	}
 	wireBody := decodeScopeErrorBody(body)
 	excerpt := truncateErrorBody(string(body))
 	switch {
+	case statusCode == 400 && wireBody.Code == AcervoReadOnlyCode:
+		return &AcervoReadOnlyError{
+			Status:        statusCode,
+			ServerMessage: wireBody.Error,
+			response:      &APIError{StatusCode: statusCode, Body: excerpt},
+		}
 	case statusCode == 409 && wireBody.Code == TenantLibraryCollisionCode:
 		return &TenantLibraryCollisionError{
 			Status:        statusCode,

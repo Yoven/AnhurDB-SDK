@@ -161,7 +161,7 @@ func (m *Memory) BatchReadContent(ctx context.Context, ids []int64, opts ...ByID
 	if m.conn == nil {
 		return nil, ErrEmptyAPIKey
 	}
-	scope, scopeErr := resolveByIDScope("BatchReadContent", opts)
+	scope, scopeErr := resolveByIDScopeAllowing("BatchReadContent", opts, true)
 	if scopeErr != nil {
 		return nil, scopeErr
 	}

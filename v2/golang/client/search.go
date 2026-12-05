@@ -185,6 +185,12 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 	if cfg.descend {
 		payload["descend"] = true
 	}
+	if specializationsErr := validateSpecializationsForScope(cfg.scope, cfg.specializations); specializationsErr != nil {
+		return nil, specializationsErr
+	}
+	if len(cfg.specializations) > 0 {
+		payload["specializations"] = cfg.specializations
+	}
 
 	respBytes, err := m.conn.PostRead(ctx, "/api/v1/search", payload)
 	if err != nil {

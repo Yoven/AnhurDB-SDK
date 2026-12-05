@@ -227,6 +227,11 @@ export function checkSearchKnobsHonored(
   requestedScope: SearchScope,
 ): void {
   if (options === undefined) return;
+  // ADR-0048: public_library and library_all take the same exemption as shared_all. Measured in
+  // the server: a request naming either scope always goes through the scoped-legs path
+  // (handler/record_search.go and grpc/search_service_search.go test `libraryResolution != nil`),
+  // which builds its RetrievalMeta by hand with Mode empty — public_library has a single lake
+  // leg but takes that path too.
   const serverMode = retrieval?.mode ?? "";
   // A server that answers with a mode is a server that read the field.
   const serverUnderstandsModes = serverMode !== "";
@@ -237,7 +242,7 @@ export function checkSearchKnobsHonored(
   const requestedMode = normalizeSearchMode(options.mode);
 
   if (requestedMode === "semantic" && serverMode !== "semantic") {
-    if (requestedScope === "shared_all") {
+    if (isMultiLegScope(requestedScope)) {
       warnOnce("mode_shared_all", WARN_MODE_SHARED_ALL_UNCONFIRMABLE);
       return;
     }
@@ -252,7 +257,7 @@ export function checkSearchKnobsHonored(
   // empty mode there — so absence proves nothing and the soft knobs cannot be
   // judged either. Go and Python both stop here for the same measured reason;
   // warning anyway would train operators to ignore the line.
-  if (requestedScope === "shared_all") return;
+  if (isMultiLegScope(requestedScope)) return;
   if (serverUnderstandsModes) return;
 
   if (requestedMode !== "") {
@@ -264,4 +269,9 @@ export function checkSearchKnobsHonored(
   if (options.debugSignals) {
     warnOnce("debug_signals", WARN_DEBUG_SIGNALS_IGNORED);
   }
+}
+
+/** True when the server answers this scope through the scoped-legs path (empty `retrieval.mode`). */
+function isMultiLegScope(scope: SearchScope): boolean {
+  return scope === "shared_all" || scope === "public_library" || scope === "library_all";
 }

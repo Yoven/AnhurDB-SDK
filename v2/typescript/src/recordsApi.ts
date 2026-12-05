@@ -27,15 +27,15 @@
  * answers 404.
  */
 
-import { MemorySearchApi } from "./search.js";
+import { MemoryAcervoApi } from "./acervoApi.js";
 import { encodeUpdateMetadata } from "./recordMetadataPatch.js";
 import type { MetadataPatch } from "./recordMetadataPatch.js";
 import { resolveRecordScope, scopeParams, withScopeQuery } from "./recordScope.js";
-import type { ByIdOptions } from "./recordScope.js";
+import type { BatchContentOptions, ByIdOptions } from "./recordScope.js";
 import type { ContextResult, GroundingResult } from "./types.js";
 
 /** By-id surface of `Memory`. Holds no state: it borrows the transport. */
-export abstract class MemoryRecordsApi extends MemorySearchApi {
+export abstract class MemoryRecordsApi extends MemoryAcervoApi {
   /**
    * Fetch record metadata by ID via `GET /api/v1/records/{id}`.
    *
@@ -125,11 +125,13 @@ export abstract class MemoryRecordsApi extends MemorySearchApi {
    * server treats them like missing ids) — check the keys.
    *
    * @param ids     - Array of record IDs (max 100).
-   * @param options - `{ scope }`: plane the ids live in (see `get`).
+   * @param options - `{ scope }`: plane the ids live in (see `get`). `"public_library"`
+   *   (ADR-0048) reads the acervo text of the caller's subscribed especializacoes; an id
+   *   outside them is omitted, exactly like a missing id.
    * @returns Map of `record_id → content_payload`.
    */
-  async batchReadContent(ids: number[], options?: ByIdOptions): Promise<Record<string, unknown>> {
-    const scope = resolveRecordScope("batchReadContent", options?.scope);
+  async batchReadContent(ids: number[], options?: BatchContentOptions): Promise<Record<string, unknown>> {
+    const scope = resolveRecordScope("batchReadContent", options?.scope, true);
     // Read-shaped POST endpoint.
     return this.searchTransport.postRead<Record<string, unknown>>(
       withScopeQuery("/api/v1/records/batch-content", scope),

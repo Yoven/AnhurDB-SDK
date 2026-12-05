@@ -48,6 +48,9 @@ type SearchResult struct {
 	// Path is the chain of index nodes above this hit, top first (at most 3), populated ONLY
 	// when the request set WithDescend() and the descent reached this hit (ADR-0041).
 	Path []PathNode `json:"path,omitempty"`
+	// ProvenanceDetail says which acervo document a public_library hit came from
+	// (ADR-0048). nil for every hit of a store plane.
+	ProvenanceDetail *AcervoProvenance `json:"provenance_detail,omitempty"`
 }
 
 // SearchHitSignals is optional per-hit ablation debug mirroring server
@@ -182,6 +185,12 @@ type RetrievalMeta struct {
 	EntityJaccardWeight  float64 `json:"entity_jaccard_weight"`
 	// DescendUsed is true when the descent ran AND added leaves (ADR-0041).
 	DescendUsed bool `json:"descend_used"`
+	// RefusedSpecializations are the acervo especializacoes the request named and the
+	// tenant may not read (ADR-0048). Data, not an error: the hits of the accepted names
+	// still came back. Empty when nothing was refused.
+	RefusedSpecializations []string `json:"refused_specializations,omitempty"`
+	// Acervo is the L4 leg's own report; nil when the request had no L4 leg to report.
+	Acervo *AcervoLegMeta `json:"acervo,omitempty"`
 }
 
 // searchResponse is the wire format returned by POST /api/v1/search:

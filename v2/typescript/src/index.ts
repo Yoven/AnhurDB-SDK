@@ -58,6 +58,9 @@ export type {
   SearchHitSignals,
   RelatedNode,
   PathNode,
+  AcervoProvenance,
+  AcervoLegMeta,
+  AcervoSubscription,
   RetrievalMeta,
   // ADR-0031 search controls and signals
   SearchMode,
@@ -142,10 +145,13 @@ export {
   tenantSharedScopeForHit,
   uploadStatusScope,
 } from "./recordScope.js";
-export type { ByIdOptions, RecordScope } from "./recordScope.js";
+export type { BatchContentOptions, BatchContentScope, ByIdOptions, RecordScope } from "./recordScope.js";
+// ADR-0048 L4 acervo: scope names (read-only, asked for by name) and the typed write refusal.
+export { SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY } from "./acervoScopes.js";
 export type { MetadataPatch } from "./recordMetadataPatch.js";
 export type { EntitiesListPage } from "./entitiesApi.js";
 export {
+  AnhurAcervoReadOnlyError,
   AnhurTenantLibraryCollisionError,
   AnhurUploadStatusAmbiguousError,
   AnhurLibraryDeletePartialError,

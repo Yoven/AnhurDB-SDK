@@ -198,6 +198,12 @@ func resetSearchKnobWarnings() {
 // for shared_all, which is indistinguishable from a server ignoring the
 // field. Failing loud there would reject a perfectly healthy modern server on
 // every shared_all query, so that one case warns instead.
+//
+// ADR-0048: public_library and library_all take the same exemption (isMultiLegScope).
+// Measured in the server: a request naming either scope always goes through the
+// scoped-legs path (handler/record_search.go and grpc/search_service_search.go test
+// `libraryResolution != nil`), which builds its RetrievalMeta by hand with Mode empty —
+// public_library has a single lake leg, but it takes that path too.
 func verifySearchKnobsHonoured(cfg *searchConfig, retrieval *RetrievalMeta, requestedScope string) error {
 	knobsAsked := cfg.searchMode != "" || cfg.semanticTimeoutMs > 0 || cfg.debugSignals
 	if !knobsAsked {
@@ -210,7 +216,7 @@ func verifySearchKnobsHonoured(cfg *searchConfig, retrieval *RetrievalMeta, requ
 	}
 
 	if cfg.searchMode == SearchModeSemantic {
-		if requestedScope == searchScopeSharedAll {
+		if isMultiLegScope(requestedScope) {
 			warnKnobOnce("mode_shared_all", warnModeSharedAllUnconfirmable)
 			return nil
 		}
@@ -222,7 +228,7 @@ func verifySearchKnobsHonoured(cfg *searchConfig, retrieval *RetrievalMeta, requ
 
 	// fast / balanced / unset: only the soft knobs are left to check, and they
 	// are only unverifiable when the server echoed no mode at all.
-	if serverEchoedMode != "" || requestedScope == searchScopeSharedAll {
+	if serverEchoedMode != "" || isMultiLegScope(requestedScope) {
 		return nil
 	}
 	if cfg.searchMode != "" {

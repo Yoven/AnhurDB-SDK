@@ -42,6 +42,9 @@ from .record import (
     Record,
 )
 from .search import (
+    AcervoLegMeta,
+    AcervoProvenance,
+    AcervoSubscription,
     LegScoreSummary,
     PathNode,
     RelatedNode,
@@ -63,6 +66,9 @@ __all__ = [
     "SearchHitSignals",
     "LegScoreSummary",
     "PathNode",
+    "AcervoProvenance",
+    "AcervoLegMeta",
+    "AcervoSubscription",
     "RelatedNode",
     "RetrievalMeta",
     "CreateRequest",

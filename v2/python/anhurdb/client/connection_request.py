@@ -117,6 +117,10 @@ class RequestExecutionMixin:
                     # insufficient scope, ...) survives; still an AnhurAuthError.
                     raise auth_error_from_response(response.status, body_text)
                 elif response.status in (400, 422):
+                    # ADR-0048: acervo_read_only is typed; any other 400/422 is generic.
+                    acervo_error = scope_error_from_response(response.status, body_text)
+                    if acervo_error is not None:
+                        raise acervo_error
                     raise AnhurQueryError(
                         f"Invalid request (HTTP {response.status}): {body_text[:500]}",
                         status_code=response.status,

@@ -52,6 +52,13 @@ SEARCH_MODES = (SEARCH_MODE_FAST, SEARCH_MODE_BALANCED, SEARCH_MODE_SEMANTIC)
 # mode/leg distribution to report.
 _SCOPE_SHARED_ALL = "shared_all"
 
+# ADR-0048: ``public_library`` and ``library_all`` take the same exemption. Measured in the
+# server: a request naming either scope always goes through the scoped-legs path
+# (``handler/record_search.go`` and ``grpc/search_service_search.go`` test
+# ``libraryResolution != nil``), which builds its RetrievalMeta by hand with Mode empty —
+# ``public_library`` has a single lake leg but takes that path too.
+_MULTI_LEG_SCOPES = frozenset({_SCOPE_SHARED_ALL, "public_library", "library_all"})
+
 
 def _unsupported_mode_error(offending_value: object) -> AnhurError:
     """Build the ONE cross-SDK message for a mode the SDK refuses.
@@ -174,7 +181,7 @@ def enforce_search_mode_contract(
     # shared_all is the one scope where a CURRENT server also answers with an
     # empty mode, so absence proves nothing there. Warning instead of raising
     # is the only honest option: raising would reject a healthy server.
-    if scope == _SCOPE_SHARED_ALL:
+    if scope in _MULTI_LEG_SCOPES:
         if requested_mode == SEARCH_MODE_SEMANTIC:
             _warn(WARN_MODE_SHARED_ALL_UNCONFIRMABLE)
         # The soft knobs cannot be judged here either, for the same reason: the

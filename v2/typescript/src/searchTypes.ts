@@ -41,7 +41,10 @@ export type SearchScope =
   | "sessions"
   | "tenant_shared"
   | "client_shared"
-  | "shared_all";
+  | "shared_all"
+  // ADR-0048: the read-only L4 acervo. Never chosen for you: ask for them by name.
+  | "public_library"
+  | "library_all";
 
 /** Options for `Memory.search()`. */
 export interface SearchOptions {
@@ -135,6 +138,13 @@ export interface SearchOptions {
    * older server ignores it silently.
    */
   descend?: boolean;
+  /**
+   * ADR-0048: the L4 acervo especializacoes to read. Valid ONLY with scope `public_library` or
+   * `library_all` (refused locally otherwise). Unset = the server reads the tenant's HOME list.
+   * A name the tenant may not read is NOT an error: it comes back in
+   * {@link RetrievalMeta.refused_specializations} and the accepted names' hits still arrive.
+   */
+  specializations?: string[];
 }
 
 /**
@@ -178,5 +188,7 @@ export interface SearchPayload {
   debug_signals?: boolean;
   /** ADR-0041. Omitted when `false`/`undefined` — same falsy-omit discipline. */
   descend?: boolean;
+  /** ADR-0048. Omitted when empty/`undefined`; the server then reads the tenant's HOME list. */
+  specializations?: string[];
 }
 

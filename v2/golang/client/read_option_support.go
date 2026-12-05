@@ -53,6 +53,7 @@ func readOptionUses(cfg searchConfig) []readOptionUse {
 		{"WithSemanticTimeoutMs", cfg.semanticTimeoutMs != 0},
 		{"WithDebugSignals", cfg.debugSignals},
 		{"WithDescend", cfg.descend},
+		{"WithSpecializations", len(cfg.specializations) > 0},
 	}
 }
 

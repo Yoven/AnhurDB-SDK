@@ -26,6 +26,8 @@
  */
 
 import type { MemoryRecord } from "./types.js";
+import type { AcervoProvenance } from "./acervoTypes.js";
+import { validateSpecializations } from "./acervoScopes.js";
 // The mode vocabulary and its two validators live in searchMode.ts, beside the
 // response-side check that proves the server honoured them (2026-09-05 split).
 import { validateSearchMode, validateSemanticTimeoutMs } from "./searchMode.js";
@@ -50,6 +52,7 @@ export interface RawSearchHit {
   signals?: SearchHitSignals;
   related_nodes?: RelatedNode[];
   path?: PathNode[];
+  provenance_detail?: AcervoProvenance;
 }
 
 /**
@@ -149,6 +152,11 @@ export function buildSearchPayload(
   if (options?.descend) {
     payload.descend = true;
   }
+  // ADR-0048: omit-unless-set; refused locally outside the two acervo scopes.
+  const specializations = validateSpecializations(payload.scope, options?.specializations);
+  if (specializations.length > 0) {
+    payload.specializations = specializations;
+  }
   return payload;
 }
 
@@ -175,5 +183,6 @@ export function nestSearchResults(results?: RawSearchHit[]): SearchResult[] {
     ...(rawHit.signals !== undefined ? { signals: rawHit.signals } : {}),
     ...(rawHit.related_nodes !== undefined ? { related_nodes: rawHit.related_nodes } : {}),
     ...(rawHit.path !== undefined ? { path: rawHit.path } : {}),
+    ...(rawHit.provenance_detail !== undefined ? { provenance_detail: rawHit.provenance_detail } : {}),
   }));
 }

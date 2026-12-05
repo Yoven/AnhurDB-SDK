@@ -81,11 +81,13 @@ class RecordByIdMixin:
 
         Args:
             ids:   List of record IDs (max 100).
-            scope: Plane the ids live in (see ``get``).
+            scope: Plane the ids live in (see ``get``). ``"public_library"`` (ADR-0048)
+                   reads the acervo text of the caller's subscribed especializacoes;
+                   an id outside them is omitted, exactly like a missing id.
 
         Returns:
             Dict mapping ``record_id → content_payload``."""
-        resolved_scope = resolve_record_scope("batch_read_content", scope)
+        resolved_scope = resolve_record_scope("batch_read_content", scope, allow_public_library=True)
         data = await self._connection.post(
             "/api/v1/records/batch-content",
             {"ids": ids},

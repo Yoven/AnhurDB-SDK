@@ -20,6 +20,7 @@ from .search_mode import (
     validate_search_mode,
     validate_semantic_timeout_ms,
 )
+from .acervo_scopes import validate_specializations
 from .search_parse import _parse_search_response, _parse_search_results
 from .session_filter import normalize_sessions
 from ..models import SearchResponse, SearchResult
@@ -54,6 +55,7 @@ class HybridSearchMixin:
         semantic_timeout_ms: int,
         debug_signals: bool,
         descend: bool = False,
+        specializations: Optional[Sequence[str]] = None,
     ) -> Dict[str, Any]:
         """Build the ``POST /api/v1/search`` body shared by ``search()`` and
         ``search_with_retrieval()`` — one place so the two request paths
@@ -111,6 +113,10 @@ class HybridSearchMixin:
         # predates ADR-0041 ignores the unknown key and answers flat.
         if descend:
             payload["descend"] = True
+        # ADR-0048: omit-unless-set; refused locally outside the two acervo scopes.
+        resolved_specializations = validate_specializations(scope, specializations)
+        if resolved_specializations:
+            payload["specializations"] = resolved_specializations
         return payload
 
     async def search(
@@ -130,6 +136,7 @@ class HybridSearchMixin:
         semantic_timeout_ms: Optional[int] = None,
         debug_signals: bool = False,
         descend: bool = False,
+        specializations: Optional[Sequence[str]] = None,
     ) -> List[SearchResult]:
         """Hybrid plane search via ``POST /api/v1/search``.
 
@@ -194,6 +201,12 @@ class HybridSearchMixin:
             semantic_timeout_ms:    ADR-0031 cap on the Embed+HNSW wait, in
                                     milliseconds. ``None``/``0`` = the server
                                     default (700 ms). Negative is rejected.
+            specializations:        ADR-0048: the acervo especializacoes to read; valid ONLY with
+                                    ``scope`` ``public_library`` | ``library_all`` (refused locally
+                                    otherwise). ``None`` omits it and the server reads the
+                                    tenant's HOME list. A name the tenant may not read is NOT an
+                                    error: it comes back in
+                                    ``search_with_retrieval(...).retrieval.refused_specializations``.
             descend:                ADR-0041 opt-in: descend the memory pyramid. The server
                                     ranks the index nodes (router/hub/document/consolidated),
                                     expands the best to their leaves and ADDS them to the
@@ -244,6 +257,7 @@ class HybridSearchMixin:
             semantic_timeout_ms=resolved_semantic_timeout_ms,
             debug_signals=debug_signals,
             descend=descend,
+            specializations=specializations,
         )
         data = await self._connection.post("/api/v1/search", payload)
         enforce_search_mode_contract(
@@ -272,6 +286,7 @@ class HybridSearchMixin:
         semantic_timeout_ms: Optional[int] = None,
         debug_signals: bool = False,
         descend: bool = False,
+        specializations: Optional[Sequence[str]] = None,
     ) -> SearchResponse:
         """Identical request to ``search()``, but returns the full envelope
         including the ADR-0012 ``retrieval`` block (which search arms ran,
@@ -308,6 +323,7 @@ class HybridSearchMixin:
             semantic_timeout_ms=resolved_semantic_timeout_ms,
             debug_signals=debug_signals,
             descend=descend,
+            specializations=specializations,
         )
         data = await self._connection.post("/api/v1/search", payload)
         enforce_search_mode_contract(

@@ -172,6 +172,22 @@ class AnhurTenantLibraryCollisionError(AnhurQueryError):
         self.retryable = False
 
 
+class AnhurAcervoReadOnlyError(AnhurQueryError):
+    """A write named scope ``public_library`` or ``library_all`` (ADR-0048). HTTP 400 with
+    ``code == "acervo_read_only"`` (gRPC: InvalidArgument, ErrorInfo reason
+    ``ACERVO_READ_ONLY``). Parity: Go ``*AcervoReadOnlyError`` / ``ErrAcervoReadOnly``,
+    TypeScript ``AnhurAcervoReadOnlyError``.
+
+    ``retryable`` is always False: the acervo is published by the integrator through the
+    lake, never through a tenant API, so the same write is refused every time.
+    """
+
+    def __init__(self, message: str, status_code: int = 400, server_message: str = ""):
+        super().__init__(message, status_code=status_code)
+        self.server_message = server_message
+        self.retryable = False
+
+
 class AnhurUploadStatusAmbiguousError(AnhurQueryError):
     """An unscoped upload-status poll matched a file row in more than one plane
     (HTTP 409). Pass ``scope=upload_result.scope``. Not retryable. Parity: Go

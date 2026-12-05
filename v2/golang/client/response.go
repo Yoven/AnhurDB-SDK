@@ -55,6 +55,11 @@ func (c *HTTPConnection) handleResponse(resp *http.Response, requestPath string)
 			"server returned redirect (HTTP %d); redirects are disabled "+
 				"to prevent credential leakage", resp.StatusCode)
 	case resp.StatusCode == 400 || resp.StatusCode == 422:
+		// ADR-0048: a write aimed at the read-only acervo carries code acervo_read_only
+		// (HTTP 400) — typed so the caller can tell it from a malformed request.
+		if scopeErr := scopeErrorFromResponse(resp.StatusCode, body); scopeErr != nil {
+			return nil, scopeErr
+		}
 		// Truncate body in error to prevent oversized log entries.
 		truncated := string(body)
 		if len(truncated) > 500 {

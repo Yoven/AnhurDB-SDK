@@ -32,6 +32,9 @@ const (
 	RecordScopeTenantSharedLegacy RecordScope = "tenant_shared_legacy"
 	// RecordScopeClientShared is the client-wide library {c}_shared.
 	RecordScopeClientShared RecordScope = "client_shared"
+	// RecordScopePublicLibrary is the read-only L4 acervo (ADR-0048). Only
+	// BatchReadContent accepts it; every other by-id call refuses it locally.
+	RecordScopePublicLibrary RecordScope = "public_library"
 )
 
 // tenantLibrarySessionSuffix ends the session uuid of every row in the L2 PRIMARY
@@ -97,11 +100,25 @@ func UploadStatusScope(mode, sessionID string) RecordScope {
 // server refuses it for by-id too (ErrSharedAllNotAddressableByID). Refusing before
 // the request leaves keeps the message about the SDK argument, not the wire.
 func resolveByIDScope(method string, opts []ByIDOption) (RecordScope, error) {
+	return resolveByIDScopeAllowing(method, opts, false)
+}
+
+// resolveByIDScopeAllowing is resolveByIDScope plus the one by-id door that may read the
+// acervo: BatchReadContent passes allowPublicLibrary=true.
+//
+// Junior Tip [why only batch-content, ADR-0048]: the server answers scope=public_library
+// on batch-content alone (handler/acervo_batch_content.go); a GET/PATCH/DELETE by id has no
+// L4 row to address and a write is refused with acervo_read_only. Refusing locally keeps the
+// message about the SDK argument instead of a server 400.
+func resolveByIDScopeAllowing(method string, opts []ByIDOption, allowPublicLibrary bool) (RecordScope, error) {
 	cfg := byIDConfig{}
 	for _, applyOption := range opts {
 		applyOption(&cfg)
 	}
 	trimmedScope := RecordScope(strings.TrimSpace(string(cfg.scope)))
+	if trimmedScope == RecordScopePublicLibrary && allowPublicLibrary {
+		return trimmedScope, nil
+	}
 	switch trimmedScope {
 	case "", RecordScopeSessions, RecordScopeTenantShared, RecordScopeTenantSharedLegacy, RecordScopeClientShared:
 		return trimmedScope, nil

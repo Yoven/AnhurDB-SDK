@@ -51,6 +51,23 @@ export class AnhurTenantLibraryCollisionError extends AnhurQueryError {
   }
 }
 
+/** The machine-readable `code` of the acervo write refusal (server
+ * `service.AcervoReadOnlyErrorCode`; gRPC reason `ACERVO_READ_ONLY`). */
+export const ACERVO_READ_ONLY_CODE = "acervo_read_only";
+
+/** A write named scope `public_library` or `library_all` (ADR-0048): HTTP 400 with `code ===
+ * "acervo_read_only"`. Never retryable: the acervo is published by the integrator through the
+ * lake, never through a tenant API. `statusCode` is always 400, `kind` is `invalid_request`. */
+export class AnhurAcervoReadOnlyError extends AnhurQueryError {
+  readonly serverMessage: string;
+
+  constructor(message: string, serverMessage: string) {
+    super(message, 400, "invalid_request");
+    this.name = "AnhurAcervoReadOnlyError";
+    this.serverMessage = serverMessage;
+  }
+}
+
 /** An unscoped `uploadStatus` matched a file row in more than one plane (HTTP
  * 409). Pass `{ scope: upload.scope }`. Not retryable. */
 export class AnhurUploadStatusAmbiguousError extends AnhurQueryError {
@@ -100,10 +117,16 @@ function parseErrorBody(bodyText: string): Record<string, unknown> {
  * the untruncated body: partial-delete legs can exceed the message excerpt.
  */
 export function scopeErrorFromResponse(statusCode: number, bodyText: string): AnhurError | null {
-  if (statusCode !== 409 && statusCode !== 500) return null;
+  if (statusCode !== 400 && statusCode !== 409 && statusCode !== 500) return null;
   const fields = parseErrorBody(bodyText);
   const serverMessage = typeof fields.error === "string" ? fields.error.trim() : "";
   const excerpt = serverMessage.slice(0, MESSAGE_EXCERPT_CHARS);
+  if (statusCode === 400 && fields.code === ACERVO_READ_ONLY_CODE) {
+    return new AnhurAcervoReadOnlyError(
+      `AnhurDB refused the write (HTTP 400): ${excerpt} (the acervo is read-only; not retryable)`,
+      serverMessage,
+    );
+  }
   if (statusCode === 409 && fields.code === TENANT_LIBRARY_COLLISION_CODE) {
     return new AnhurTenantLibraryCollisionError(
       `AnhurDB refused the tenant library (HTTP 409): ${excerpt} ` +

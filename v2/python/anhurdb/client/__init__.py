@@ -29,6 +29,7 @@ from typing import Any, Dict, Optional
 
 from .connection import HTTPConnection
 from .container_tag import _derive_container_tag
+from .acervo import AcervoMixin
 from .entities import EntityMixin
 from .exceptions import AnhurError
 from .impersonation import ImpersonationMixin, _impersonate_tenant, _parse_expires_at
@@ -75,6 +76,7 @@ class Memory(
     SessionMixin,
     ImpersonationMixin,
     SearchScopeMixin,
+    AcervoMixin,
     RecordByIdMixin,
     DeleteFileMixin,
     RecordGraphMixin,

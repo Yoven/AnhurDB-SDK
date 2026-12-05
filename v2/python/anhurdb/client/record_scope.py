@@ -24,6 +24,8 @@ SCOPE_SESSIONS = "sessions"
 SCOPE_TENANT_SHARED = "tenant_shared"
 SCOPE_TENANT_SHARED_LEGACY = "tenant_shared_legacy"
 SCOPE_CLIENT_SHARED = "client_shared"
+#: The read-only L4 acervo (ADR-0048). Only ``batch_read_content`` accepts it.
+SCOPE_PUBLIC_LIBRARY = "public_library"
 
 #: Every value a by-id call accepts. ``shared_all`` is absent on purpose: it
 #: names TWO stores and the server refuses it for by-id as well.
@@ -64,8 +66,14 @@ def upload_status_scope(mode: Optional[str], session_id: Optional[str]) -> str:
     return SCOPE_TENANT_SHARED
 
 
-def resolve_record_scope(method: str, scope: Optional[str]) -> Optional[str]:
+def resolve_record_scope(
+    method: str, scope: Optional[str], *, allow_public_library: bool = False
+) -> Optional[str]:
     """Validate ``scope`` locally; ``None``/blank means "no scope".
+
+    ``allow_public_library`` is True only for ``batch_read_content``: the server answers
+    ``scope=public_library`` on batch-content alone (ADR-0048); a by-id GET/PATCH/DELETE
+    has no L4 row to address, and a write is refused with ``acervo_read_only``.
 
     Raises:
         AnhurQueryError: HTTP-400-classified (invalid_request, not retryable)
@@ -74,6 +82,8 @@ def resolve_record_scope(method: str, scope: Optional[str]) -> Optional[str]:
     trimmed_scope = (scope or "").strip()
     if not trimmed_scope:
         return None
+    if trimmed_scope == SCOPE_PUBLIC_LIBRARY and allow_public_library:
+        return trimmed_scope
     if trimmed_scope not in RECORD_SCOPES:
         raise AnhurQueryError(
             f"INVALID_PARAM: {method}: scope {trimmed_scope!r} is not addressable by id "
@@ -93,6 +103,7 @@ __all__ = [
     "SCOPE_TENANT_SHARED",
     "SCOPE_TENANT_SHARED_LEGACY",
     "SCOPE_CLIENT_SHARED",
+    "SCOPE_PUBLIC_LIBRARY",
     "RECORD_SCOPES",
     "tenant_shared_scope_for_hit",
     "upload_status_scope",

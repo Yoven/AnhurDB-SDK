@@ -106,6 +106,9 @@ export function typedErrorForResponse(
     return authErrorFromResponse(statusCode, bodyText);
   }
   if (statusCode === 400 || statusCode === 422) {
+    // ADR-0048: acervo_read_only is typed; any other 400/422 is the generic invalid request.
+    const acervoError = scopeErrorFromResponse(statusCode, bodyText);
+    if (acervoError !== null) return acervoError;
     return new AnhurQueryError(
       `Invalid request (HTTP ${statusCode}): ${bodyExcerpt}`,
       statusCode,

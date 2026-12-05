@@ -78,6 +78,47 @@ class PathNode(BaseModel):
     summary: str = ""
 
 
+class AcervoProvenance(BaseModel):
+    """Which acervo document a ``public_library`` hit was read from (ADR-0048).
+    Mirrors server ``model.AcervoProvenance`` / ``anhurpb.v1.AcervoProvenance``."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    integrator: str = Field(default="")
+    especializacao: str = Field(default="")
+    acervo_version: str = Field(default="")
+    doc_key: str = Field(default="")
+    tipo: str = Field(default="")
+
+
+class AcervoLegMeta(BaseModel):
+    """The L4 leg's own report inside ``RetrievalMeta.acervo`` (ADR-0048). Mirrors
+    server ``model.AcervoLegMeta``.
+
+    Junior Tip [why not read ``retrieval.degraded``/``reason`` alone]: consumers read
+    the ``embedding_*`` reasons as "no passages"; an L4 outage is never written into
+    that meaning. This block carries the leg's own facts."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    ran: bool = Field(default=False)
+    degraded: bool = Field(default=False)
+    reason: str = Field(default="")
+    integrator: str = Field(default="")
+    version: str = Field(default="")
+
+
+class AcervoSubscription(BaseModel):
+    """``GET /api/v1/acervo/subscription``: the especializacoes the authenticated tenant
+    may read. A tenant with no subscription gets ``integrator == ""`` and empty lists."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    integrator: str = Field(default="")
+    home: List[str] = Field(default_factory=list)
+    consultable: List[str] = Field(default_factory=list)
+
+
 class RelatedNode(BaseModel):
     """
     A bounded, summary-only neighbour of a search hit (ADR-0021
@@ -139,6 +180,11 @@ class RetrievalMeta(BaseModel):
     # new server over a store with no pyramid, so it cannot detect an OLD server (which omits
     # the key and decodes to the default False).
     descend_used: bool = Field(default=False)
+    # ADR-0048: the especializacoes the request named and the tenant may not read. Data, not
+    # an error — the hits of the accepted names still came back. [] = nothing refused.
+    refused_specializations: List[str] = Field(default_factory=list)
+    # ADR-0048: the L4 leg's own report; None when the request had no L4 leg to report.
+    acervo: Optional[AcervoLegMeta] = Field(default=None)
 
 
 class LegScoreSummary(BaseModel):
@@ -203,6 +249,8 @@ class SearchResult(BaseModel):
     # ADR-0041: the index nodes above this hit, top first (at most 3). None = the server sent
     # no ``path`` (descend was not requested, or the descent did not reach this hit).
     path: Optional[List[PathNode]] = Field(default=None)
+    # ADR-0048: set ONLY on a hit read from the L4 acervo (provenance ``public_library``).
+    provenance_detail: Optional[AcervoProvenance] = Field(default=None)
 
 
 class SearchResponse(BaseModel):

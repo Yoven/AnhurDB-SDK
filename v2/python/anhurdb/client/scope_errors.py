@@ -31,6 +31,7 @@ import json
 from typing import Any, Optional
 
 from .exceptions import (
+    AnhurAcervoReadOnlyError,
     AnhurError,
     AnhurLibraryDeletePartialError,
     AnhurTenantLibraryCollisionError,
@@ -39,6 +40,7 @@ from .exceptions import (
 from ..models.record import DeleteFileLeg
 
 TENANT_LIBRARY_COLLISION_CODE = "tenant_library_collision"
+ACERVO_READ_ONLY_CODE = "acervo_read_only"
 UPLOAD_STATUS_AMBIGUOUS_TEXT = "is a file upload in more than one plane"
 
 
@@ -58,10 +60,18 @@ def scope_error_from_response(status: int, body_text: str) -> Optional[AnhurErro
     The caller passes the untruncated body: partial-delete legs can exceed the
     500-character excerpt used in messages.
     """
-    if status not in (409, 500):
+    if status not in (400, 409, 500):
         return None
     parsed = _parse(body_text)
     server_message = str(parsed.get("error") or "").strip()
+    # ADR-0048: a write aimed at the read-only acervo — HTTP 400 + code, never the sentence.
+    if status == 400 and parsed.get("code") == ACERVO_READ_ONLY_CODE:
+        return AnhurAcervoReadOnlyError(
+            f"AnhurDB refused the write (HTTP {status}): {server_message[:500]} "
+            "(the acervo is read-only; not retryable)",
+            status_code=status,
+            server_message=server_message,
+        )
     if status == 409 and parsed.get("code") == TENANT_LIBRARY_COLLISION_CODE:
         return AnhurTenantLibraryCollisionError(
             f"AnhurDB refused the tenant library (HTTP {status}): {server_message[:500]} "
@@ -90,4 +100,4 @@ def scope_error_from_response(status: int, body_text: str) -> Optional[AnhurErro
     return None
 
 
-__all__ = ["scope_error_from_response"]
+__all__ = ["scope_error_from_response", "ACERVO_READ_ONLY_CODE"]

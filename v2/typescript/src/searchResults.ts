@@ -16,6 +16,7 @@
  */
 
 import type { MemoryRecord } from "./types.js";
+import type { AcervoLegMeta, AcervoProvenance } from "./acervoTypes.js";
 
 /**
  * A single search hit returned by every search method
@@ -76,6 +77,11 @@ export interface SearchResult {
    * request set {@link SearchOptions.descend} and the descent reached this hit.
    */
   path?: PathNode[];
+  /**
+   * ADR-0048: set ONLY on a hit read from the L4 acervo (`provenance === "public_library"`):
+   * integrator, especializacao, acervo version, doc_key and tipo.
+   */
+  provenance_detail?: AcervoProvenance;
 }
 
 /**
@@ -239,6 +245,13 @@ export interface RetrievalMeta {
    * `descend` silently).
    */
   descend_used?: boolean;
+  /**
+   * ADR-0048: the acervo especializacoes the request named and the tenant may not read. Data,
+   * not an error: the hits of the accepted names still came back. Absent = nothing refused.
+   */
+  refused_specializations?: string[];
+  /** ADR-0048: the L4 leg's own report; absent when the request had no L4 leg to report. */
+  acervo?: AcervoLegMeta;
 }
 
 /**

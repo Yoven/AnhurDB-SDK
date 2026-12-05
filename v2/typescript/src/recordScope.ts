@@ -37,6 +37,19 @@ export const RECORD_SCOPES: readonly RecordScope[] = [
   "client_shared",
 ];
 
+/**
+ * The planes `batchReadContent` accepts: every {@link RecordScope} plus `public_library` (the
+ * read-only L4 acervo, ADR-0048). Kept a SEPARATE type on purpose: the server answers
+ * `scope=public_library` on batch-content alone, so no other by-id method may type-check it.
+ */
+export type BatchContentScope = RecordScope | "public_library";
+
+/** Options of `batchReadContent`. */
+export interface BatchContentOptions {
+  /** Plane the ids live in; `public_library` reads the caller's subscribed acervo text. */
+  scope?: BatchContentScope;
+}
+
 /** Options carried by every by-id method. */
 export interface ByIdOptions {
   /** Plane the id lives in. Omit for your own store (unchanged behaviour). */
@@ -82,9 +95,20 @@ export function uploadStatusScope(mode?: string, sessionId?: string): RecordScop
 export function resolveRecordScope(
   method: string,
   scope: string | undefined,
-): RecordScope | undefined {
+): RecordScope | undefined;
+export function resolveRecordScope(
+  method: string,
+  scope: string | undefined,
+  allowPublicLibrary: true,
+): BatchContentScope | undefined;
+export function resolveRecordScope(
+  method: string,
+  scope: string | undefined,
+  allowPublicLibrary = false,
+): BatchContentScope | undefined {
   const trimmedScope = (scope ?? "").trim();
   if (!trimmedScope) return undefined;
+  if (allowPublicLibrary && trimmedScope === "public_library") return "public_library";
   if (!(RECORD_SCOPES as readonly string[]).includes(trimmedScope)) {
     throw new AnhurQueryError(
       `INVALID_PARAM: ${method}: scope '${trimmedScope}' is not addressable by id ` +
@@ -96,7 +120,7 @@ export function resolveRecordScope(
 }
 
 /** `{ scope }` as query params, or `undefined` — no scope leaves the request unchanged. */
-export function scopeParams(scope: RecordScope | undefined): Record<string, string> | undefined {
+export function scopeParams(scope: BatchContentScope | undefined): Record<string, string> | undefined {
   return scope ? { scope } : undefined;
 }
 
@@ -105,6 +129,6 @@ export function scopeParams(scope: RecordScope | undefined): Record<string, stri
  * PATCH). `scope` is already validated against the closed set, so it needs no
  * escaping; `encodeURIComponent` stays as defence in depth.
  */
-export function withScopeQuery(path: string, scope: RecordScope | undefined): string {
+export function withScopeQuery(path: string, scope: BatchContentScope | undefined): string {
   return scope ? `${path}?scope=${encodeURIComponent(scope)}` : path;
 }

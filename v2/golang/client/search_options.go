@@ -28,6 +28,9 @@ type searchConfig struct {
 	// tenant_shared, client_shared, shared_all). Empty means the Search
 	// method applies its own default ("sessions").
 	scope string
+	// specializations names the L4 acervo especializacoes to read (ADR-0048). Empty
+	// means omit: the server then reads the tenant's HOME list.
+	specializations []string
 	// keyword is an optional free-text filter (query param "q") honoured by
 	// SearchByType. Empty means omit.
 	keyword string
@@ -167,7 +170,9 @@ func WithEntityJaccardWeight(weight float64) SearchOption {
 }
 
 // WithScope selects the search plane for POST /api/v1/search and
-// GET /api/v1/search/smart (sessions | tenant_shared | client_shared | shared_all).
+// GET /api/v1/search/smart (sessions | tenant_shared | client_shared | shared_all |
+// public_library | library_all). The last two are the ADR-0048 acervo scopes; the
+// smart route does not read them.
 func WithScope(scope string) SearchOption {
 	return func(cfg *searchConfig) {
 		cfg.scope = scope
