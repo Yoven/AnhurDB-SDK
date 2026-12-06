@@ -1,8 +1,8 @@
 # AnhurDB Go SDK
 
-Official Go client for [AnhurDB](https://anhur.yoven.ai) — cognitive memory for AI agents.
+Official Go client for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
-> **Open Beta:** get an API key in [ControlPlane](https://anhur.yoven.ai/app), then point the SDK at `https://anhurdb.yoven.ai` (default).
+> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 **Zero external dependencies.** Uses only `net/http`, `crypto/sha256`, `encoding/json`, and other stdlib packages.
 
@@ -11,18 +11,18 @@ Official Go client for [AnhurDB](https://anhur.yoven.ai) — cognitive memory fo
 Module tags ship on [GitHub Releases](https://github.com/Yoven/AnhurDB-SDK/releases) (`v2/golang/vX.Y.Z`).
 
 ```bash
-go get github.com/Yoven/AnhurDB-SDK/v2/golang/v4@v4.1.0
+go get github.com/Yoven/AnhurDB-SDK/v2/golang/v4@v4.2.0
 ```
 
-> This tree is **4.1.0** (`client.Version`); TypeScript and Python ship the same
-> number. `v2/golang/v4.0.0` (2026-11-21) is the previous tag on the same `/v4`
+> This tree is **4.2.0** (`client.Version`); TypeScript and Python ship the same
+> number. `v2/golang/v4.1.0` (2026-11-22) is the previous tag on the same `/v4`
 > path; `v2/golang/v3.0.1` is the last tag on the old `/v3` path.
 >
 > **The module path moved to `/v4` in 4.0.0** (it moved to `/v3` in 3.0.0). It
 > contains TWO `v2`-looking segments: `github.com/Yoven/AnhurDB-SDK/v2/golang/v4`.
 > The first `v2` is this repository's directory layout — it never changes. The
 > trailing one is the Go major-version suffix. Bumping only the version,
-> `.../golang/v3@v4.1.0`, resolves to nothing: Go refuses a v4+ version on a
+> `.../golang/v3@v4.2.0`, resolves to nothing: Go refuses a v4+ version on a
 > module path with no matching major suffix, and the error names the path, not
 > the version, so it reads like the module is missing. Migrate imports with
 > `sed -i 's#golang/v3#golang/v4#g'`.
@@ -88,9 +88,9 @@ mem := anhurdb.NewMemory("key",
 
 | Option | Description |
 |--------|-------------|
-| `WithURL(url)` | Server URL (default: `https://anhurdb.yoven.ai`) |
+| `WithURL(url)` | Server URL (default: `https://db.anhur.io`) |
 | `WithUserID(id)` | Explicit container tag (default: derived from API key hash) |
-| `WithTenantID(id)` | Multi-tenant `X-Tenant-ID` header. Must be `[A-Za-z0-9_-]`, ≤ 64 chars; otherwise every call returns an invalid_request `*APIError` and nothing is sent |
+| `WithTenantID(id)` | Multi-tenant `X-Tenant-ID` header. Must be `[A-Za-z0-9_-]`, ≤ 133 chars (the composite `<client>_<tenant>[_lib]` store name); otherwise every call returns an invalid_request `*APIError` and nothing is sent |
 | `WithTimeout(d)` | HTTP client timeout (default: 30s) |
 | `client.WithHTTPClient(c)` | Bring your own `*http.Client` (transport, proxy, TLS). Not re-exported on the facade |
 
@@ -360,7 +360,7 @@ It talks only to `/api/v1/client/*` and **never sends `X-Tenant-ID`** (the
 tenant travels in the body; `WithTenantID` is ignored here).
 
 ```go
-// URL defaults to https://anhurdb.yoven.ai, like NewMemory; WithURL for self-hosted.
+// URL defaults to https://db.anhur.io, like NewMemory; WithURL for self-hosted.
 api := client.NewClientAPI(clientKey)
 
 child, err := api.CreateChild(ctx, accountRef)        // 201 created / 200 same id (idempotent per ref)
@@ -439,6 +439,28 @@ Refusals are `*client.ClientAPIError` (`Code`: `recipient_required`,
 507). The edge key is hidden from `fmt`, `%#v` and `slog` and is never part of an
 error text. `manifest_sha256` is the hash of `MANIFEST.json` inside the package —
 verify it after decrypting, not against the downloaded file.
+
+## Additional methods
+
+Public `*Memory` methods that the tables above do not list:
+
+| Method | What it does |
+|---|---|
+| `Health(ctx)` | Server health (`map[string]interface{}`) |
+| `SearchSession(ctx, sessionUUID, query, opts...)` / `SearchSessions(ctx, query, sessions, opts...)` | Search one chat / a list of chats |
+| `ListEntities(ctx, ...)` | Paginated walk of all entities of the tenant |
+| `ListChat(ctx, sessionUUID, consolidated *bool, status string)` | Records of one session, metadata only |
+| `ManifestGlobal(ctx, ...)` / `ManifestSession(ctx, sessionUUID, ...)` | Cross-session / single-session manifest |
+| `CountByType(ctx, opts...)` | Record counts per type |
+| `ListTypes()` | Canonical record types (local, no network call) |
+| `LinkConsolidated(ctx, ...)` | Sets the parent consolidated record of a batch |
+| `AppendMainIDs(ctx, recordID, mainIDs)` / `AppendMainLinks(ctx, ...)` / `AppendRelatedIDs(ctx, ...)` | Non-destructive edge appends |
+| `CreateInSession(ctx, ...)` | Stores text as an episodic record under an existing session |
+| `Forget(ctx, memoryID)` | Stub, not a hard removal; `Delete` is a soft delete (archive) |
+| `GetAcervoPage(ctx, docKey, pageNumber, variant)` / `GetAcervoSubscription(ctx)` / `SearchPublicLibrary` / `SearchLibraryAll` | L4 acervo (new in 4.2.0) |
+
+`WaitForUpload` defaults: timeout 120 s, interval 5 s, not-found grace 30 s (Python uses 2 s / 10 s).
+There is no `from_client_key` equivalent on `Memory`; use `ClientAPI` to mint tokens.
 
 ## Error Handling
 

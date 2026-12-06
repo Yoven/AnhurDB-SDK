@@ -9,7 +9,7 @@
  * `profileResponse{Static, Dynamic, Stats}` with `profileStatic`,
  * `profileDynamic` and `profileStats` as CLOSED Go structs — not maps. The
  * handler cannot emit a fourth top-level key or an unlisted inner key.
- * Re-proved live on 2026-09-14 against `https://anhurdb.yoven.ai`:
+ * Re-proved live on 2026-09-14 against `https://db.anhur.io`:
  *
  *     GET /api/v1/profile?tag=<own>  -> keys [dynamic, static, stats]
  *       static  [decisions, emotions, facts, highlight, preferences, risks]

@@ -365,7 +365,7 @@ var astColumnCases = []astMatrixCase{
 	},
 }
 
-// PREFIX — measured 2026-09-14 against https://anhurdb.yoven.ai:
+// PREFIX — measured 2026-09-14 against https://db.anhur.io:
 // PATCH /api/v1/records/{id} declares a `prefix` field, answers 200 with
 // last_raft_index, and DOES NOT WRITE IT. service.UpdateRecord only carries
 // Prefix on the CommandUpdateRegression branch, which is entered solely when a

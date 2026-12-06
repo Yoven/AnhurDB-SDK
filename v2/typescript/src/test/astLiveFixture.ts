@@ -84,7 +84,7 @@ export async function seedAstFixture(label: string): Promise<AstFixture> {
 
   const memory = new Memory({
     apiKey: process.env.ANHUR_API_KEY as string,
-    url: process.env.ANHUR_URL ?? "https://anhurdb.yoven.ai",
+    url: process.env.ANHUR_URL ?? "https://db.anhur.io",
     userId: "ast-teste-container",
   });
   await memory.createSession({ sessionId: mainSession });

@@ -1,8 +1,8 @@
 # AnhurDB Python SDK
 
-Official async Python client for [AnhurDB](https://anhur.yoven.ai) — cognitive memory for AI agents.
+Official async Python client for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
-> **Open Beta:** get an API key in [ControlPlane](https://anhur.yoven.ai/app), then point the SDK at `https://anhurdb.yoven.ai` (default).
+> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 ## Features
 
@@ -25,10 +25,10 @@ Wheels ship on [GitHub Releases](https://github.com/Yoven/AnhurDB-SDK/releases) 
 
 ```bash
 pip install \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.2.0/anhurdb-4.2.0-py3-none-any.whl
 ```
 
-> The pin above matches `anhurdb.__version__` in this tree (`4.1.0`). Go and
+> The pin above matches `anhurdb.__version__` in this tree (`4.2.0`). Go and
 > TypeScript ship the same number. `v2/python/v4.0.0` (2026-11-21) is the
 > previous release.
 >
@@ -48,7 +48,7 @@ pip install \
 ```python
 from anhurdb import Memory, sessions_all
 
-async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
+async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
     # 1) Register a write session (required before ingest/create)
     session_id = await mem.create_session()
     # 2) add(mode="ingest") → /ingest: episodic + platform extraction (LLM billed)
@@ -120,9 +120,9 @@ async with Memory(api_key="anhur_xxx") as client:
 ```python
 Memory(
     api_key="anhur_xxx",       # Required (or set ANHUR_API_KEY env)
-    url="https://anhurdb.yoven.ai",  # Open Beta data plane (default)
+    url="https://db.anhur.io",  # Open Beta data plane (default)
     user_id="user-123",        # Optional explicit container tag
-    tenant_id="tenant-a",      # Optional X-Tenant-ID: [A-Za-z0-9_-], <= 64, else AnhurQueryError
+    tenant_id="tenant-a",      # Optional X-Tenant-ID: [A-Za-z0-9_-], <= 133 (composite store name), else AnhurQueryError
     timeout=30.0,              # Per-request budget in SECONDS (default 30.0)
 )
 ```
@@ -397,7 +397,7 @@ travels in the body).
 ```python
 from anhurdb import AgentProfile, ClientAPI, KeyScope
 
-# url defaults to https://anhurdb.yoven.ai, like Memory; pass url= for self-hosted.
+# url defaults to https://db.anhur.io, like Memory; pass url= for self-hosted.
 async with ClientAPI(client_key) as api:
     child = await api.create_child(account_ref)          # created=True once, then False with the same id
     await api.create_child_tenant(child.child_client_id, "contabilidade",
@@ -469,6 +469,34 @@ Refusals are `AnhurClientAPIError` (`code`: `recipient_required`,
 `insufficient_storage` 507). The edge key is excluded from `repr` and is never
 part of an exception text. `manifest_sha256` is the hash of `MANIFEST.json`
 inside the package — verify it after decrypting, not against the downloaded file.
+
+## Additional methods
+
+Public `Memory` methods that the tables above do not list (signatures read from the source):
+
+| Method | What it does |
+|---|---|
+| `Memory.from_api_key(api_key, *, url=, user_id=, tenant_id="", timeout=30.0)` | Explicit factory for a tenant (or already-minted impersonation) key |
+| `Memory.from_client_key(client_key, tenant_id, *, expires_in=3600, url=, user_id=, timeout=30.0)` | Mints a short-lived tenant token from a client key and returns a `Memory` bound to it. Python only (Go and TypeScript build this via `ClientAPI`) |
+| `get(record_id, *, scope=None)` | A record's metadata by id |
+| `health()` | Server health (`dict`) |
+| `get_grounding(record_id, max_depth=3, *, scope=None)` | Provenance ("grounding") subgraph of a record |
+| `list_chat(session_uuid, *, consolidated=None, status=None)` | Records of one session, metadata only |
+| `list_entities(limit=200, offset=0)` | Paginated walk of all entities of the tenant, `id` ascending |
+| `manifest_global(limit=50, offset=0, query=None, *, as_of=, since=, until=)` | Cross-session overview ranked by importance |
+| `manifest_session(session_uuid, query=None, *, limit=500, offset=0, as_of=, since=, until=)` | Manifest of one session |
+| `count_by_type()` | Record counts per cognitive type |
+| `list_types()` | Canonical record types (local, no network call) |
+| `link_consolidated(ids, consolidate_id)` | Sets the parent consolidated record of a batch |
+| `append_main_ids(record_id, main_ids)` / `append_main_links(ids, main_ids_to_append)` / `append_related_ids(record_id, related_ids)` | Non-destructive edge appends (`main_ids` single / batch, `related_ids` single) |
+| `wait_for_upload(upload_id, timeout=120.0, interval=2.0, not_found_grace=10.0, *, scope=None)` | Polls `upload_status` to a terminal state. Python defaults are 2 s / 10 s; Go and TypeScript default to 5 s / 30 s |
+| `search_with_retrieval(query, sessions, *, ...)` | Same request as `search()` but returns the full `SearchResponse` envelope (`results`, `retrieval`, `index`) |
+| `create_in_session(text, session_uuid)` | Stores `text` as an episodic record under an existing session |
+| `open_session(metadata=None)` | Generates a session id locally AND registers it on the server |
+| `new_session()` | Generates a session id locally, does NOT register it |
+| `delete_file(session_uuid, ingest_key_prefix, *, dry_run=False, scope=None)` | Removes every record produced by one ingested file in a session |
+| `forget(memory_id=None)` | Stub: not implemented as hard removal; `delete` is a soft delete (archive) |
+| `ClientAPI.create_export` / `export_status` / `download_export` / `wait_for_export` | Client export, see [Client export](#client-export-own-your-data--apiv1clientexport) |
 
 ## Error Handling
 

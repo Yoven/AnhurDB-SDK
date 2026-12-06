@@ -86,7 +86,7 @@ TEMP_NOTES="$(mktemp)"
   echo "## ${VERSION}"
   echo
   echo "- Initial v2 release: unified \`Memory\` API parity across Python, TypeScript, and Go."
-  echo "- Open Beta default endpoint: \`https://anhurdb.yoven.ai\`."
+  echo "- Open Beta default endpoint: \`https://db.anhur.io\`."
   echo "- Full MCP-aligned surface: search, query AST, manifests, entities, uploads, temporal versioning."
   echo
 } > "$TEMP_NOTES"

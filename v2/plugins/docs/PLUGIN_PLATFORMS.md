@@ -324,7 +324,7 @@ install -m 700 -d "$HOME/.anhur-claude-memory"
 umask 177
 cat > "$HOME/.anhur-claude-memory/env" <<'EOF'
 export ANHUR_API_KEY="anhur_…chave_do_tenant…"
-export ANHUR_URL="https://anhurdb.yoven.ai"
+export ANHUR_URL="https://db.anhur.io"
 export ANHUR_CONTAINER="claude-ltm"
 EOF
 ```
@@ -543,7 +543,7 @@ documento comparando as duas plataformas**, e é por isso que a seção 3 pôde 
 
 | Afirmação | Status | Evidência |
 |---|---|---|
-| "`ANHUR_MCP_URL` — only needed if you let THIS plugin register the MCP server (`.mcp.json`)" | **SEM EFEITO** | `hermes/.mcp.json` traz a URL **literal** (`https://anhurdb.yoven.ai/mcp`), diferente de `claude/.mcp.json`, que usa `${ANHUR_MCP_URL:-…}`. A variável nunca é lida no lado hermes |
+| "`ANHUR_MCP_URL` — only needed if you let THIS plugin register the MCP server (`.mcp.json`)" | **SEM EFEITO** | `hermes/.mcp.json` traz a URL **literal** (`https://db.anhur.io/mcp`), diferente de `claude/.mcp.json`, que usa `${ANHUR_MCP_URL:-…}`. A variável nunca é lida no lado hermes |
 | `export ANHUR_CONTAINER=hermes-ltm` | **DIVERGE do real** | O arquivo vivo `~/.anhur-hermes-memory/env` usa `hermes-1` (e o do claude usa `fable-1`, não `claude-ltm`). Documentação e runtime discordam |
 | Bloco de `export` obrigatório em todas as linhas | **CORRETO e importante** | O arquivo vivo `~/.anhur-hermes-memory/env` tem **0 linhas com `export`** — está exatamente no estado que produziu o blackout do lado claude. Só não quebrou porque nunca foi usado |
 

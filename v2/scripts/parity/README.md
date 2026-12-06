@@ -8,7 +8,7 @@ L2/ADR-0033 tenant-library section), then prints one PASS/FAIL matrix.
 
 ```bash
 export ANHUR_API_KEY=...
-export ANHUR_URL=https://anhurdb.yoven.ai   # optional
+export ANHUR_URL=https://db.anhur.io   # optional
 export ANHUR_TENANT_ID=...                  # optional; default = one throwaway tenant per probe
 bash AnhurDB-SDK/v2/scripts/parity/run_all.sh
 ```

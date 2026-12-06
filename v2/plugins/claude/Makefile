@@ -29,7 +29,7 @@ build:
 	CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o $(NATIVE) $(PKG)
 
 # install copies the engine to a STABLE path outside this git worktree, for the
-# marketplace-free setup (three hooks in settings.json invoking this binary directly).
+# marketplace-free setup (five hooks in settings.json invoking this binary directly).
 #
 # Junior Tip [why not just point the hooks at bin/, 2026-07-16]: because bin/ lives inside a
 # git worktree. Hooks that reference a path under version control break the moment anyone
@@ -42,7 +42,7 @@ install: build
 	install -d $(PREFIX)/bin
 	install -m 755 $(NATIVE) $(PREFIX)/bin/anhur-claude-memory
 	@echo "installed -> $(PREFIX)/bin/anhur-claude-memory"
-	@echo "next: point three hooks (SessionStart/Stop/SessionEnd) at it — see README → Install → Option B"
+	@echo "next: point five hooks (SessionStart/UserPromptSubmit/Stop/SessionEnd/PreCompact) at it — see README → Install → Option B"
 
 # release-binaries cross-compiles every shipped platform into bin/. The outputs are
 # committed; a marketplace install just runs the wrapper, no toolchain required.

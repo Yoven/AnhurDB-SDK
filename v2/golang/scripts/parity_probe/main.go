@@ -1,6 +1,6 @@
 // parity_probe exercises the Go SDK Memory surface against a live AnhurDB.
 //
-//	ANHUR_API_KEY=... ANHUR_URL=https://anhurdb.yoven.ai go run ./scripts/parity_probe/
+//	ANHUR_API_KEY=... ANHUR_URL=https://db.anhur.io go run ./scripts/parity_probe/
 //
 // Optional: ANHUR_TENANT_ID for an isolated tenant (master key).
 package main
@@ -21,7 +21,7 @@ func main() {
 	if apiKey == "" {
 		fail("ANHUR_API_KEY required")
 	}
-	baseURL := envOr("ANHUR_URL", "https://anhurdb.yoven.ai")
+	baseURL := envOr("ANHUR_URL", "https://db.anhur.io")
 	tenantID := os.Getenv("ANHUR_TENANT_ID")
 	if tenantID == "" {
 		tenantID = fmt.Sprintf("sdk-go-parity-%d", time.Now().Unix())

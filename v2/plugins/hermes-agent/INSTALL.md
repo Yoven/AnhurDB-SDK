@@ -52,7 +52,7 @@ the path: Hermes has moved its environment between versions (the old
 ```bash
 HERMES_PYTHON="$(tr '\0' ' ' < /proc/$(pgrep -f 'hermes_cli.main' | head -n 1)/cmdline | cut -d' ' -f1)"
 uv pip install --python "$HERMES_PYTHON" \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.2.0/anhurdb-4.2.0-py3-none-any.whl
 ```
 
 A Hermes update can rebuild that environment and drop the SDK. When that happens
@@ -175,7 +175,7 @@ file `~/.anhur-hermes-memory/env`:
 mkdir -p ~/.anhur-hermes-memory && chmod 700 ~/.anhur-hermes-memory
 cat > ~/.anhur-hermes-memory/env <<'EOF'
 export ANHUR_API_KEY=anhur_your_tenant_key
-export ANHUR_URL=https://anhurdb.yoven.ai
+export ANHUR_URL=https://db.anhur.io
 export ANHUR_CONTAINER=hermes-ltm
 EOF
 chmod 600 ~/.anhur-hermes-memory/env

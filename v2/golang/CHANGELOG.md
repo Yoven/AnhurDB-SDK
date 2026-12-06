@@ -1,5 +1,20 @@
 # Go SDK Changelog
 
+## 4.2.0 — 2026-12-06
+
+Default endpoint is now `https://db.anhur.io` (was `https://anhurdb.yoven.ai`; both answer the same
+data plane). `ANHUR_URL` / the `url` argument still override it.
+
+### Added
+- Client export (`create_export`, `export_status`, `download_export` with Range resume, `wait_for_export`) on `ClientAPI`, edge format, and the server `Retry-After` on `AnhurClientAPIError`.
+- `descend` search option over the memory pyramid (ADR-0041 F4), `SearchResult.path`, `SearchResponse.index`, `RetrievalMeta.descend_used`.
+- `document` memory type (ADR-0041 F1).
+- L4 acervo (ADR-0048): scopes `public_library` and `library_all`, `specializations` on search, `retrieval.refused_specializations`, `retrieval.acervo`, `provenance_detail`, `get_acervo_subscription`, batch-content with `public_library`, typed `acervo_read_only` refusal.
+- L4 page fields on the provenance (`page_start`, `page_end`, `has_page_image`, `page_prev`, `page_next`, `document_title`, `document_filename`) and a method to open one page (`get_acervo_page`, variants `webp`, `thumb`, `text`).
+
+### Fixed
+- `X-Tenant-ID` bound is the composite store length, up to 133 characters (was 64).
+
 ## 4.1.0 — 2026-11-22
 
 ### Fixed — `errors.Is(err, ErrConnectionFail)` now fires

@@ -46,15 +46,19 @@ upload (chat mode):
 record metadata and groups cross-session recall via `GET /api/v1/profile`. It is
 **never** a session substitute.
 
-Missing `session_id` on ingest/create returns **400**:
+`POST /api/v1/ingest` without `session_id` returns **400**:
 
 ```
 session_id is required — create a session first (POST /api/v1/sessions)
 ```
 
+`POST /api/v1/records` is different: when `session_id` (uuid) is omitted the server
+mints a synthetic session (`{"auto_session":true}`) and continues; only an explicit
+but unregistered `session_id` returns 400 (`service/record_create.go`, "J2 auto-session").
+
 **SDK:** call `create_session()` / `CreateSession` / `createSession` **before**
 `add(text, mode="ingest")` or `add(..., mode="regular")` / `create(...)`.
-SDKs do **not** auto-register on first write — missing registration returns 400.
+The SDKs do **not** auto-register on first write: `add(..., mode="ingest")` with a missing or unregistered session returns 400, and an unregistered explicit session id fails on `create` too (an omitted one is auto-created by the server).
 (The Claude Code memory plugin calls `CreateSession` before each persist.)
 
 ## Endpoints
@@ -153,7 +157,7 @@ validation, so neither door is the lenient one.
 | `scope` | Store | What you get |
 |---------|-------|--------------|
 | `sessions` (omit/`""`) | `{client}_{tenant}` | Chat sessions only — excludes `shared-*` uuids |
-| `tenant_shared` | `{client}_{tenant}` | Tenant Shared Data session only |
+| `tenant_shared` | `{client}_{tenant}_lib` (plus legacy rows in `{client}_{tenant}`) | Tenant Shared Data session only |
 | `client_shared` | `{client}_shared` | Client-wide Shared Data session only |
 | `shared_all` | both shared stores | Union with per-hit `provenance` |
 
@@ -299,20 +303,20 @@ TypeScript (`QueryBuilder`) both mirror the server whitelist and reject locally.
 ## SDK mapping
 
 All three SDKs use a single **`Memory`** client. See `v2/PARITY_SPEC.md` for the
-full method list. Open Beta default URL: `https://anhurdb.yoven.ai`.
+full method list. Open Beta default URL: `https://db.anhur.io`.
 
 ### Python
 
 ```python
-from anhurdb import Memory, CreateRequest, sessions_all
+from anhurdb import Memory, sessions_all
 
-async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
+async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
     session_id = await mem.create_session()
     await mem.add("text", mode="ingest", session_id=session_id)
     await mem.search("query", sessions_all())              # sessions is required
     await mem.search("query", [session_id])                # one chat only
     await mem.search_session("query", session_uuid=session_id)
-    await mem.create(CreateRequest(session_id=session_id, content="..."))
+    await mem.create(session_id, "...", type="fact")
     await mem.get_grounding(record_id=42)
     await mem.search_entities(query="Google", entity_type="organization")
 ```
@@ -322,13 +326,13 @@ async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
 ```typescript
 import { Memory, sessionsAll } from "anhurdb";
 
-const mem = new Memory({ apiKey: "anhur_xxx", url: "https://anhurdb.yoven.ai" });
+const mem = new Memory({ apiKey: "anhur_xxx", url: "https://db.anhur.io" });
 const sessionId = await mem.createSession();
 await mem.add("text", { mode: "ingest", sessionId });
 await mem.search("query", sessionsAll());   // sessions is required
 await mem.search("query", [sessionId]);     // one chat only
 await mem.searchSession("query", sessionId);
-await mem.create("content", { type: "fact" });
+await mem.create(sessionId, "content", { type: "fact" });
 await mem.getGrounding(42);
 await mem.searchEntities("Google", "organization");
 ```
@@ -338,11 +342,11 @@ await mem.searchEntities("Google", "organization");
 ```go
 import (
     "context"
-    anhurdb "github.com/Yoven/AnhurDB-SDK/v2/golang/v3"
-    "github.com/Yoven/AnhurDB-SDK/v2/golang/v3/client"
+    anhurdb "github.com/Yoven/AnhurDB-SDK/v2/golang/v4"
+    "github.com/Yoven/AnhurDB-SDK/v2/golang/v4/client"
 )
 
-mem := anhurdb.NewMemory("anhur_xxx", anhurdb.WithURL("https://anhurdb.yoven.ai"))
+mem := anhurdb.NewMemory("anhur_xxx", anhurdb.WithURL("https://db.anhur.io"))
 ctx := context.Background()
 sessionID, _ := mem.CreateSession(ctx)
 mem.Add(ctx, "text", anhurdb.WithSessionID(sessionID), anhurdb.WithMode("ingest"))

@@ -22,7 +22,7 @@ type memoryConfig struct {
 	httpClient *http.Client
 }
 
-// WithURL sets the AnhurDB server URL (default: https://anhurdb.yoven.ai).
+// WithURL sets the AnhurDB server URL (default: https://db.anhur.io).
 func WithURL(url string) Option {
 	return func(cfg *memoryConfig) {
 		cfg.url = url

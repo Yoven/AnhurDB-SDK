@@ -2,7 +2,7 @@
 
 Run with::
 
-    ANHUR_LIVE_AST=1 ANHUR_API_KEY=... ANHUR_URL=https://anhurdb.yoven.ai \
+    ANHUR_LIVE_AST=1 ANHUR_API_KEY=... ANHUR_URL=https://db.anhur.io \
         pytest tests/test_ast_query_live.py -q
 
 Junior Tip [why every assertion compares ID SETS and not HTTP codes]: an operator

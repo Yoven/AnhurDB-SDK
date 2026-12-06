@@ -23,7 +23,7 @@ works is a record written and read back. Both are covered below.
 | --- | --- |
 | Claude Code CLI | `claude --version` must work. |
 | macOS or Linux, arm64 or amd64 | Windows via WSL. A prebuilt engine ships for each; **no Go toolchain is required to use the plugin**. |
-| An AnhurDB endpoint | Default `https://anhurdb.yoven.ai`. |
+| An AnhurDB endpoint | Default `https://db.anhur.io`. |
 | A **per-tenant** API key | An `anhur_…` token — **not** the master key. Same key the AnhurDB MCP tools accept. |
 
 Go 1.24+ is needed only to *develop* the plugin (step 6).
@@ -44,7 +44,7 @@ it. Create it before installing, so the very first hook run has a key:
 install -m 700 -d "$HOME/.anhur-claude-memory"
 ( umask 177; cat > "$HOME/.anhur-claude-memory/env" <<'EOF'
 export ANHUR_API_KEY=anhur_…your_tenant_key…
-export ANHUR_URL=https://anhurdb.yoven.ai
+export ANHUR_URL=https://db.anhur.io
 export ANHUR_CONTAINER=claude-ltm
 EOF
 )
@@ -132,7 +132,7 @@ Verify:
 ```bash
 claude plugin list
 #   ❯ anhurdb-memory@anhur
-#     Version: 0.2.0
+#     Version: <version>
 #     Scope: user
 #     Status: ✔ enabled
 ```
@@ -181,11 +181,11 @@ It runs six checks against the **installed** plugin and prints one verdict:
 
 ```
 [1/6] INSTALLATION — is the plugin installed, enabled, and current?
-  [ OK ] installed: anhurdb-memory@anhur version 0.2.0 -> …/cache/anhur/anhurdb-memory/0.2.0
+  [ OK ] installed: anhurdb-memory@anhur version <version> -> …/cache/anhur/anhurdb-memory/<version>
   [ OK ] loaded and enabled according to 'claude plugin list'
   [ OK ] marketplace 'anhur' resolves: …/AnhurDB-SDK/.claude-plugin/marketplace.json
-  [ OK ] snapshot matches source (version 0.2.0, identical linux/amd64 engine)
-  [ OK ] hooks declared: SessionStart->recall, Stop/SessionEnd->persist (…/hooks/hooks.json)
+  [ OK ] snapshot matches source (version <version>, identical linux/amd64 engine)
+  [ OK ] hooks declared: SessionStart->recall, UserPromptSubmit->turn-recall, Stop/SessionEnd->persist, PreCompact->precompact (…/hooks/hooks.json)
   [ OK ] engine wrapper is executable: …/bin/anhur-claude-memory
 
 [2/6] CONFIG — can the engine READ the key? (proved by running it)
@@ -193,7 +193,7 @@ It runs six checks against the **installed** plugin and prints one verdict:
   [ OK ] engine read the key from /home/you/.anhur-claude-memory/env (key source=file, 4 vars loaded)
   [ OK ] env file permissions are owner-only (-rw-------)
 
-[3/6] CONNECTIVITY — is https://anhurdb.yoven.ai up, and is the key accepted?
+[3/6] CONNECTIVITY — is https://db.anhur.io up, and is the key accepted?
   [ OK ] endpoint healthy: {"mode":"datacenter","name":"anhurdb","status":"healthy"}
   [ OK ] key accepted (HTTP 200 on /api/v1/profile)
 

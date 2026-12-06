@@ -126,7 +126,7 @@ export interface RevokeResult {
 export interface ClientAPIOptions {
   /** A CLIENT key (kind=client), never a tenant key. */
   clientKey: string;
-  /** Server URL. Defaults to `https://anhurdb.yoven.ai`. */
+  /** Server URL. Defaults to `https://db.anhur.io`. */
   url?: string;
   /** Per-request timeout in milliseconds (default 30 000, like Go and Python). */
   timeoutMs?: number;

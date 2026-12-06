@@ -1,6 +1,6 @@
 # AnhurDB memory for Claude Code
 
-Give Claude Code a **persistent, sovereign long-term memory** backed by [AnhurDB](https://anhur.yoven.ai).
+Give Claude Code a **persistent, sovereign long-term memory** backed by [AnhurDB](https://anhur.io).
 
 - **Auto-recall** — at the start of every session, your AnhurDB profile (decisions, facts,
   preferences, recent topics) is injected into Claude's context. It wakes up remembering.
@@ -32,7 +32,7 @@ recall/store during a session.
 
 ## Requirements
 
-- An AnhurDB endpoint — `https://anhurdb.yoven.ai`.
+- An AnhurDB endpoint — `https://db.anhur.io`.
 - A **per-tenant** AnhurDB API key — an `anhur_…` token, **not** the master key. The same key the
   MCP tools accept.
 - macOS (arm64/amd64) or Linux (arm64/amd64). Windows via WSL.
@@ -52,7 +52,7 @@ way to avoid the plugin. Both produce the **same memory**: same binary, same hoo
 
 | | [Plugin](#option-a--the-plugin-recommended) | [Direct](#option-b--direct-one-binary-three-hooks) |
 |---|---|---|
-| What you manage | one install | one binary + three hooks |
+| What you manage | one install | one binary + five hooks |
 | Needs a Go toolchain | no — prebuilt binaries ship | yes |
 | Bundles the MCP tools | yes | no (add `.mcp.json` yourself) |
 | Updates | `/plugin update` | you rebuild |
@@ -100,7 +100,7 @@ rules that bite:
 Prefer your memory to track *releases* rather than your working tree? Install from GitHub
 (`Yoven/AnhurDB-SDK`) — then a rebase can never touch it.
 
-### Option B — direct: one binary, three hooks
+### Option B — direct: one binary, five hooks
 
 For machines that cannot take a marketplace. Same engine, wired by hand — **not** a way to skip the
 plugin (see the warning above).
@@ -116,7 +116,7 @@ make install                      # → ~/.local/bin/anhur-claude-memory
 **2. Configure the environment** — see [Configure](#configure-the-environment) below. Do this first;
 the hooks source that file.
 
-**3. Wire the three hooks** into `~/.claude/settings.json` (user scope = memory in every project,
+**3. Wire the five hooks** into `~/.claude/settings.json` (user scope = memory in every project,
 which is what you want for a *long-term memory*; use a project's `.claude/settings.json` to scope it
 to one repo):
 
@@ -135,6 +135,14 @@ to one repo):
     "SessionEnd": [
       { "hooks": [{ "type": "command", "timeout": 45,
           "command": ". $HOME/.anhur-claude-memory/env 2>/dev/null; $HOME/.local/bin/anhur-claude-memory persist" }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "timeout": 10,
+          "command": ". $HOME/.anhur-claude-memory/env >/dev/null 2>&1; $HOME/.local/bin/anhur-claude-memory turn-recall" }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "timeout": 30,
+          "command": ". $HOME/.anhur-claude-memory/env >/dev/null 2>&1; $HOME/.local/bin/anhur-claude-memory precompact" }] }
     ]
   }
 }
@@ -156,7 +164,7 @@ That is the whole integration. Details that matter:
 project (or `~/.claude.json`):
 
 ```json
-{ "mcpServers": { "anhurdb": { "type": "http", "url": "https://anhurdb.yoven.ai/mcp" } } }
+{ "mcpServers": { "anhurdb": { "type": "http", "url": "https://db.anhur.io/mcp" } } }
 ```
 
 ### Configure the environment
@@ -169,7 +177,7 @@ install -m 700 -d "$HOME/.anhur-claude-memory"
 umask 177
 cat > "$HOME/.anhur-claude-memory/env" <<'EOF'
 export ANHUR_API_KEY="anhur_…your_tenant_key…"
-export ANHUR_URL="https://anhurdb.yoven.ai"
+export ANHUR_URL="https://db.anhur.io"
 export ANHUR_CONTAINER="claude-ltm"           # your memory profile — pick once, keep stable
 EOF
 ```
@@ -183,7 +191,7 @@ EOF
 Optional variables (see `.env.example`): `ANHUR_STATE_DIR` (queue/log location, default
 `~/.anhur-claude-memory`), `ANHUR_RECALL_LIMIT` (facts surfaced at recall, default 8), `ANHUR_ARCHIVE`
 (verbatim transcript archive, default on), and **`ANHUR_MCP_URL`** — the MCP endpoint the bundled tools
-connect to (default `https://anhurdb.yoven.ai/mcp`).
+connect to (default `https://db.anhur.io/mcp`).
 
 > **MCP tools on the Desktop app:** `${ANHUR_MCP_URL:-…}` in `.mcp.json` is expanded by the Claude
 > Code **CLI** but **not** the macOS **Desktop app** — there the literal `${ANHUR_MCP_URL}` is sent and

@@ -65,7 +65,7 @@ __all__ = [
 ]
 
 # Default cloud endpoint. Self-hosted users pass ``url`` explicitly.
-DEFAULT_CLOUD_URL = "https://anhurdb.yoven.ai"
+DEFAULT_CLOUD_URL = "https://db.anhur.io"
 
 
 class Memory(

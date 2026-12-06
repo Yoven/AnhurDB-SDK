@@ -250,12 +250,12 @@ Mensagem idêntica: `unexpected response from GET <rota-modelo>: expected a JSON
 vários desses formatos viravam "zero linhas" em silêncio. `"<chave>": null` continua
 sendo lista vazia — é a resposta do servidor para zero linhas.
 
-`GET /api/v1/profile` (sempre montada, `server/router.go:136`): um 404 agora é o erro
+`GET /api/v1/profile` (sempre montada, `server/router.go (the `/profile` route)`): um 404 agora é o erro
 `not_found` comum nos três — o fallback "OSS, perfil vazio" foi removido.
 
 ## Recusa local: tenant id inválido (2026-11-20, fix/sdk-audit-gaps)
 
-`X-Tenant-ID` fora da regra do servidor (`[A-Za-z0-9_-]`, até 133 — nome composto `<clientID>_<tenantID>[_lib]`, cada parte até 64; vazio = não
+`X-Tenant-ID` fora da regra do servidor (`[A-Za-z0-9_-]`, até 133 — nome composto `<clientID>_<tenantID>[_lib]`, vazio = não
 configurado) é recusado ANTES de qualquer request, com o erro de validação de cada
 SDK — invalid_request / **não** retryable:
 
@@ -265,7 +265,7 @@ SDK — invalid_request / **não** retryable:
 
 Mensagens byte-idênticas nos três (`INVALID_PARAM: tenant_id contains an invalid
 character — allowed: letters, digits, '-' and '_'` / `INVALID_PARAM: tenant_id
-exceeds 64 characters (got N)`). Antes, Go descartava o header em silêncio e o
+exceeds 133 characters (got N)`). Antes, Go descartava o header em silêncio e o
 servidor (chave mestra) caía no tenant `default` — outro store, sem erro.
 
 ## Alinhamentos de 2026-11-21 (auditoria de paridade, linhas 18-21)

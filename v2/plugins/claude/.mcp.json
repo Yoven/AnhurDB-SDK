@@ -2,7 +2,7 @@
   "mcpServers": {
     "anhurdb": {
       "type": "http",
-      "url": "${ANHUR_MCP_URL:-https://anhurdb.yoven.ai/mcp}"
+      "url": "${ANHUR_MCP_URL:-https://db.anhur.io/mcp}"
     }
   }
 }

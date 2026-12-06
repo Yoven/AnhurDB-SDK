@@ -6,7 +6,7 @@ This repository ships the official client libraries for AnhurDB v2:
 
 - `v2/python` — async Python SDK (`anhurdb`)
 - `v2/typescript` — TypeScript SDK (`anhurdb`)
-- `v2/golang` — Go module `github.com/Yoven/AnhurDB-SDK/v2/golang/v3`
+- `v2/golang` — Go module `github.com/Yoven/AnhurDB-SDK/v2/golang/v4`
 - `v2/plugins` — optional IDE memory plugins
 
 All three SDKs expose a single **`Memory`** client with the same REST surface.
@@ -88,12 +88,12 @@ AnhurDB-SDK/
 ```
 
 `marketplace.json` lives at the **repository root** and its `source` paths
-(`./v2/plugins/claude`, `./v2/plugins/hermes`) are read from the live worktree by the
+(`./v2/plugins/claude`) are read from the live worktree by the
 `directory` marketplace source. Moving or renaming either the manifest or those
 directories breaks plugin installs silently (`failed to load: cache-miss`) — treat
 them as production interfaces, not layout.
 
 ## Open Beta
 
-- API keys: `https://anhur.yoven.ai/app`
-- Data plane: `https://anhurdb.yoven.ai`
+- API keys: `https://app.anhur.io/app`
+- Data plane: `https://db.anhur.io`

@@ -3,7 +3,7 @@
  *
  * Covers SPEC §3.5 (ProfileResult had two phantom fields and an open index
  * signature) and §6 (TypeScript could not express a container tag at all).
- * Field sets re-proved live on 2026-09-14 against https://anhurdb.yoven.ai.
+ * Field sets re-proved live on 2026-09-14 against https://db.anhur.io.
  */
 
 import { describe, it } from "node:test";

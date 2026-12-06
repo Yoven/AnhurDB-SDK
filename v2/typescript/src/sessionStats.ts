@@ -31,7 +31,7 @@ import { requireEnvelope } from "./envelope.js";
  *
  * GROUND TRUTH: `AnhurDB/server/database/list_sessions.go:37-43`, the Go
  * struct the handler marshals verbatim. Re-proved live on 2026-09-14 against
- * `https://anhurdb.yoven.ai`: `GET /api/v1/sessions/stats?limit=2` answered
+ * `https://db.anhur.io`: `GET /api/v1/sessions/stats?limit=2` answered
  * rows with keys `[last_activity, record_count, summary, types, uuid]`.
  *
  * Junior Tip [the key is `last_activity`, and this SDK said `last_active` —

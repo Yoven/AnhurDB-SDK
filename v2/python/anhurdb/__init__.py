@@ -9,7 +9,7 @@ Quick start::
 
     from anhurdb import Memory, sessions_all
 
-    async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
+    async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
         session_id = await mem.create_session()
         await mem.add(
             "User is a data scientist",
@@ -22,7 +22,7 @@ Full API (same class)::
 
     from anhurdb import Memory, MemoryType
 
-    async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
+    async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
         session_id = await mem.create_session()
         await mem.create(session_id, "...", type=MemoryType.FACT)
         entities = await mem.search_entities(query="Google")

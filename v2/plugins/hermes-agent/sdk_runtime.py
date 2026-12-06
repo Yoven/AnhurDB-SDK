@@ -45,7 +45,7 @@ _SESSION_WILDCARD = "*"
 # tests/test_install_hint.py falha se as duas divergirem. Ao publicar um SDK
 # novo, troque a versao AQUI e la.
 SDK_WHEEL_URL = (
-    "https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl"
+    "https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.2.0/anhurdb-4.2.0-py3-none-any.whl"
 )
 
 

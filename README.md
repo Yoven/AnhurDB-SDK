@@ -5,7 +5,7 @@
 ```python
 from anhurdb import Memory, sessions_all
 
-async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
+async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
     session_id = await mem.create_session()
     await mem.add(
         "I'm a data scientist at Google working on NLP",
@@ -17,7 +17,7 @@ async with Memory(api_key="anhur_xxx", url="https://anhurdb.yoven.ai") as mem:
 
 Available in **Python**, **TypeScript**, and **Go**. Same API. Same endpoints. Zero heavy dependencies.
 
-> **Open Beta:** get an API key in [ControlPlane](https://anhur.yoven.ai/app), then point every SDK at `https://anhurdb.yoven.ai` (now the default).
+> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point every SDK at `https://db.anhur.io` (now the default).
 
 ---
 
@@ -28,25 +28,25 @@ Packages ship on **[GitHub Releases](https://github.com/Yoven/AnhurDB-SDK/releas
 ```bash
 # Python — wheel from the Python SDK release assets
 pip install \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.2.0/anhurdb-4.2.0-py3-none-any.whl
 
 # TypeScript — tarball from the TypeScript SDK release assets
 npm install \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/typescript/v4.1.0/anhurdb-4.1.0.tgz
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/typescript/v4.2.0/anhurdb-4.2.0.tgz
 
 # Go — module tag v2/golang/vX.Y.Z on this repo
-go get github.com/Yoven/AnhurDB-SDK/v2/golang/v4@v4.1.0
+go get github.com/Yoven/AnhurDB-SDK/v2/golang/v4@v4.2.0
 ```
 
 > Pin versions to the tag you want on the [releases page](https://github.com/Yoven/AnhurDB-SDK/releases).
-> The three SDKs ship the SAME number; this tree is **4.1.0** (Go `client.Version`,
-> Python `anhurdb.__version__`, TypeScript `SDK_VERSION`). `4.0.0` (2026-11-21) is
+> The three SDKs ship the SAME number; this tree is **4.2.0** (Go `client.Version`,
+> Python `anhurdb.__version__`, TypeScript `SDK_VERSION`). `4.1.0` (2026-11-22) is
 > the previous release of all three.
 >
 > **The Go module path is `/v4` since 4.0.0** (it was `/v3` in 3.x). The path carries
 > TWO `v2`-looking segments: `github.com/Yoven/AnhurDB-SDK/v2/golang/v4`. The first `v2`
 > is this repository's directory layout and never changes; the trailing suffix is the Go
-> major version. Bumping only the version — `.../golang/v3@v4.1.0` — does not resolve,
+> major version. Bumping only the version — `.../golang/v3@v4.2.0` — does not resolve,
 > because Go refuses a v4+ version on a module path without the matching major suffix.
 >
 > **4.0.0 was breaking in all three languages (legacy removal):** every old-server
@@ -155,7 +155,7 @@ Invalid values → HTTP 400. `POST /api/v1/search/global` remains a deprecated a
 > (`handler/search_scope_smart.go`, `handler/search_fusion.go`). A query whose wording does not
 > overlap the stored text returns nothing, quietly. The ControlPlane Cognitive Map proxy moved
 > off `search/smart` onto `POST /api/v1/search` on 2026-08-18 for exactly this reason
-> (`AnhurControlPlane/AnhurDBControlServer/main.go:2245-2246`). Reach for `smart_search` when
+> (`AnhurControlPlane/AnhurDBControlServer/main.go` (symbol-level; line numbers drift)). Reach for `smart_search` when
 > you want a literal term match — an identifier, an error string, a name.
 
 > **`POST /api/v1/query` got stricter on 2026-07-28.** An unknown operator, a bare
@@ -273,6 +273,17 @@ Every error carries `kind` and `retryable`; no SDK retries on its own. Details:
 
 ---
 
+### Methods not in the tables above
+
+The tables list the main surface. The remaining public methods (`get`, `health`, `list_chat`, `list_entities`,
+`manifest_global`, `manifest_session`, `count_by_type`, `list_types`, `link_consolidated`, `append_*`,
+`wait_for_upload`, `search_with_retrieval`, `create_in_session`, `open_session`/`new_session`, `delete_file`,
+`get_grounding`, `forget`, Python `from_api_key` / `from_client_key`, and the `ClientAPI` export methods) are
+documented per language in the [Python](v2/python/README.md#additional-methods),
+[TypeScript](v2/typescript/README.md#additional-methods) and [Go](v2/golang/README.md#additional-methods)
+READMEs; `v2/PARITY_SPEC.md` is the full cross-language list.
+
+
 ## Examples by Language
 
 ### Python
@@ -305,7 +316,7 @@ async with Memory(api_key="anhur_xxx") as mem:
     # Entity knowledge graph
     entities = await mem.search_entities(query="Google")
     entity = await mem.upsert_entity("Google", entity_type="organization")
-    graph = await mem.entity_graph(entity.id, depth=2)   # EntityModel, not a dict
+    graph = await mem.entity_graph(entity.id, depth=2)   # EntityGraphResult, not a dict
     timeline = await mem.entity_timeline(entity.id)
     await mem.upsert_entity_edge(1, 2, "works_at", confidence=0.95)
     await mem.link_record_entity(42, entity.id, role="mentions")
@@ -351,7 +362,7 @@ async with Memory(api_key="anhur_xxx") as mem:
 ```typescript
 import { Memory, sessionsAll } from 'anhurdb';
 
-const mem = new Memory({ apiKey: 'anhur_xxx', url: 'https://anhurdb.yoven.ai' });
+const mem = new Memory({ apiKey: 'anhur_xxx', url: 'https://db.anhur.io' });
 
 // Core — session-first writes
 const sessionId = await mem.createSession();
@@ -442,7 +453,7 @@ func main() {
 
     // Connect
     mem := anhurdb.NewMemory("anhur_xxx",
-        anhurdb.WithURL("https://anhurdb.yoven.ai"),
+        anhurdb.WithURL("https://db.anhur.io"),
     )
     // or: anhurdb.NewMemory("key", anhurdb.WithUserID("user-123"))
 
@@ -523,7 +534,7 @@ func main() {
 
 ## Authentication
 
-All SDKs use the `X-API-Key` header. Get your key from [ControlPlane](https://anhur.yoven.ai/app).
+All SDKs use the `X-API-Key` header. Get your key from [ControlPlane](https://app.anhur.io/app).
 
 For multi-tenant apps, the API key already contains the tenant scope. No extra configuration needed.
 
@@ -554,7 +565,7 @@ profiles, and managed cognitive processing.
 
 > These values are **`record.type` only**. Entity types (`person`, `organization`, …) are a separate Layer-2 whitelist — see [Entity Knowledge Graph](#entity-knowledge-graph-layer-2).
 
-AnhurDB accepts 13 record types (`server/schema/generated_schema.go`, generated from
+AnhurDB accepts 14 record types (`server/schema/generated_schema.go`, generated from
 `AnhurCore/core.yaml`). An unlisted value on `POST /api/v1/records` is a 400
 (`wrong type`); an empty `type` defaults to `episodic`.
 
@@ -573,6 +584,7 @@ AnhurDB accepts 13 record types (`server/schema/generated_schema.go`, generated 
 | `hub` | Cross-session cluster | (auto-created) |
 | `file` | Uploaded document root | (from file upload endpoint) |
 | `router` | Top of the aggregation pyramid | (auto-created) |
+| `document` | Per-file index node built over a library document (ADR-0041) | (auto-created) |
 
 ### The two edge axes: `related_ids` and `main_ids`
 
@@ -729,7 +741,7 @@ REST API kept its shape.
 
 ## What Makes AnhurDB Different
 
-- **13 record types** (11 cognitive + `file` + `router`) — beyond flat key-value storage
+- **14 record types** (11 cognitive + `file` + `router` + `document`) — beyond flat key-value storage
 - **Entity knowledge graph** — named entities with typed relationships
 - **Temporal versioning** — supersede old facts without losing history
 - **Graph traversal** — walk and explore memory connections
@@ -740,8 +752,8 @@ REST API kept its shape.
 
 ## Links
 
-- [ControlPlane](https://anhur.yoven.ai/app) — Create API keys, manage projects
-- [Open Beta Docs](https://anhur.yoven.ai) — Product docs and SDK guides
+- [ControlPlane](https://app.anhur.io/app) — Create API keys, manage projects
+- [Open Beta Docs](https://anhur.io) — Product docs and SDK guides
 - [GitHub](https://github.com/Yoven/AnhurDB-SDK) — Source code, issues, contributions
 
 ### Score is not writable through `update`

@@ -46,7 +46,7 @@ DEFAULT_CONTAINER = "hermes-ltm"
 # velho no dia em que o SDK mudar de casa. Aqui a importação é tolerante: se o
 # SDK não estiver instalado, o plugin ainda precisa carregar para poder DIZER
 # que não está — então cai neste literal.
-FALLBACK_CLOUD_URL = "https://anhurdb.yoven.ai"
+FALLBACK_CLOUD_URL = "https://db.anhur.io"
 
 # Where the API key came from. These labels go to the log; the VALUE never does.
 KEY_SOURCE_ENVIRONMENT = "environment"

@@ -1,6 +1,6 @@
 """The LIVE field sets every 3.0.0 response model must cover.
 
-Captured 2026-09-14 against ``https://anhurdb.yoven.ai`` (read-only, owner
+Captured 2026-09-14 against ``https://db.anhur.io`` (read-only, owner
 key) and cross-checked against the handler that builds each map. This module
 is DATA, not a test: ``test_parity_models_offline.py`` decodes it offline and
 ``test_parity_live_contract.py`` re-proves it against the running server.

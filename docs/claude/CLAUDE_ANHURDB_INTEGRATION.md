@@ -21,7 +21,7 @@ um binário. O modelo não pode esquecer, porque não é ele quem faz.
 
 | Item | Como conseguir |
 |---|---|
-| Uma API key de tenant (`anhur_…`) | [ControlPlane](https://anhur.yoven.ai/app) — **não** use a master key |
+| Uma API key de tenant (`anhur_…`) | [ControlPlane](https://app.anhur.io/app) — **não** use a master key |
 | Claude Code | [claude.ai/code](https://claude.ai/code) |
 | macOS ou Linux (arm64/amd64) | Windows via WSL |
 
@@ -55,7 +55,7 @@ install -m 700 -d "$HOME/.anhur-claude-memory"
 umask 177
 cat > "$HOME/.anhur-claude-memory/env" <<'EOF'
 export ANHUR_API_KEY="anhur_…sua_chave_de_tenant…"
-export ANHUR_URL="https://anhurdb.yoven.ai"
+export ANHUR_URL="https://db.anhur.io"
 export ANHUR_CONTAINER="claude-ltm"
 EOF
 ```
@@ -97,7 +97,7 @@ você só quer memória automática, pode ignorá-las.
 Sem plugin, aponte um `.mcp.json` no seu projeto (é exatamente o que o plugin instala):
 
 ```json
-{ "mcpServers": { "anhurdb": { "type": "http", "url": "https://anhurdb.yoven.ai/mcp" } } }
+{ "mcpServers": { "anhurdb": { "type": "http", "url": "https://db.anhur.io/mcp" } } }
 ```
 
 > **A superfície mudou em 2026-07-28.** São **22 tools** (antes 47; hoje 23, com `delete_file`) — ADR-0013 Fase 4. Nomes que
@@ -148,7 +148,7 @@ Sim. Qualquer ferramenta que fale MCP se conecta, e há SDKs em Python, TypeScri
 
 ```
 ~/.anhur-claude-memory/env      ← sua chave (0600, fora de qualquer repo)
-   + o plugin instalado         ← ou três hooks apontando para o binário
+   + o plugin instalado         ← ou cinco hooks apontando para o binário
 ```
 
 Um arquivo e um comando. Sem script de enforcement, sem chave em código, sem depender da boa vontade

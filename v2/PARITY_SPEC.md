@@ -1,10 +1,10 @@
 # AnhurDB SDK v2 — Parity Specification
 
-**Status:** Implemented (2026-07); **4.1.0 (2026-11-22) in all three SDKs** (client-key API, typed 401/403, metadata merge patch); 4.0.0 (2026-11-21) was the legacy
+**Status:** Implemented (2026-07); **4.2.0 (2026-12-06) in all three SDKs** (client export, descend, `document` type, L4 acervo, 133-char tenant id); 4.1.0 (2026-11-22) (client-key API, typed 401/403, metadata merge patch); 4.0.0 (2026-11-21) was the legacy
 removal, see "4.0.0 — legacy removal" below. Python, TypeScript, and Go expose the same
 `Memory` API. This document is the public contract; deviations are bugs.
 
-**Open Beta endpoint:** `https://anhurdb.yoven.ai` (default in all three SDKs).
+**Open Beta endpoint:** `https://db.anhur.io` (default in all three SDKs).
 
 ## Principles
 
@@ -41,7 +41,7 @@ removal, see "4.0.0 — legacy removal" below. Python, TypeScript, and Go expose
 | search_by_type | `SearchByType` / `search_by_type` / `searchByType` | `GET /api/v1/search/type` |
 | smart_search | `SmartSearch` / `smart_search` / `smartSearch` | `GET /api/v1/search/smart` (`scope` query, default `sessions`) |
 | recent_memories | `Recent` / `recent` / `recent` | `GET /api/v1/recent` |
-| execute_ast | `Query` / `query` / `query` | `POST /api/v1/query` — **advanced / not day-to-day RAG**; prefer `smart_search` / `recall` for chat recall |
+| execute_ast | `Query` / `query` / `query` | `POST /api/v1/query` — **advanced / not day-to-day RAG**; prefer `search` / `recall` for chat recall (`smart_search` is lexical-only) |
 | manifest_global | `ManifestGlobal` / `manifest_global` / `manifestGlobal` | `GET /api/v1/manifest` |
 | manifest_session | `ManifestSession` / `manifest_session` / `manifestSession` | `GET /api/v1/chats/{uuid}/manifest` |
 | list_chat | `ListChat` / `list_chat` / `listChat` | `GET /api/v1/chats/{uuid}` |
@@ -74,7 +74,7 @@ removal, see "4.0.0 — legacy removal" below. Python, TypeScript, and Go expose
 | get_entity_graph | `EntityGraph` / `entity_graph` / `entityGraph` | `GET /api/v1/entities/{id}/graph` |
 | entity_timeline | `EntityTimeline` / `entity_timeline` / `entityTimeline` | `GET /api/v1/entities/{id}/timeline` |
 | get_record_entities | `GetRecordEntities` / `get_record_entities` / `getRecordEntities` | `GET /api/v1/records/{id}/entities` |
-| get_profile | `Profile` / `profile` / `profile` | `GET /api/v1/profile` — every HTTP error is raised, a 404 included (the "OSS: empty profile on 404" fallback was removed in 4.0.0; the route is always mounted, `server/router.go:136`). An unknown tag is still an all-zero profile with HTTP 200 |
+| get_profile | `Profile` / `profile` / `profile` | `GET /api/v1/profile` — every HTTP error is raised, a 404 included (the "OSS: empty profile on 404" fallback was removed in 4.0.0; the route is always mounted, `server/router.go (the `/profile` route)`). An unknown tag is still an all-zero profile with HTTP 200 |
 
 ## Client key API (ADR-0034, released in 4.1.0 — 2026-11-22)
 
@@ -82,7 +82,7 @@ A second handle, separate from `Memory`, for a **client key** (kind=client):
 Go `NewClientAPI(key, opts...)` / Python `ClientAPI(key, url=, timeout=)`
 (async context manager) / TypeScript `new ClientAPI({ clientKey, url, timeoutMs })`.
 Server truth: AnhurDB `server/router_client.go` and `server/handler/client_*.go`
-(branch `feat/phase1-client-children`). It **never sends `X-Tenant-ID`**.
+. It **never sends `X-Tenant-ID`**.
 
 | Operation | Go / Python / TypeScript | HTTP route |
 |---|---|---|
@@ -128,7 +128,7 @@ Identical behaviour in the three:
 - Not covered: `GET /api/v1/client/impersonations` (exists on the server, not in
   this surface yet).
 
-## Client export (AnhurDB ADR-0038, unreleased — 2026-11-29)
+## Client export (AnhurDB ADR-0038, 4.2.0)
 
 Four methods on the client-key handle (`ClientAPI`), client key with scope `admin`.
 Contract: AnhurDB `docs/API_CLIENT_EXPORT.md`; the edge format (`format:"edge"` +
@@ -159,7 +159,7 @@ Contract: AnhurDB `docs/API_CLIENT_EXPORT.md`; the edge format (`format:"edge"` 
   an error and keeps the partial file as the resume point. The SDK does not
   verify `manifest_sha256` (it hashes MANIFEST.json inside the package).
 
-## 401/403 on data routes keep the server's reason (unreleased — 2026-11-21)
+## 401/403 on data routes keep the server's reason (4.1.0)
 
 Before: every 401/403 collapsed into a bare auth error (Go `ErrUnauthorized`
 "authentication failed: invalid API key", Python/TypeScript `AnhurAuthError`
@@ -207,12 +207,12 @@ Identical behaviour in the three:
 | Topic | Behavior |
 |---|---|
 | `search` / `recall` | Both hit `POST /api/v1/search`. Default `scope=sessions` (chat plane; never `shared-*`). Shared Data requires explicit scope or a `search_*` helper. **Agent UX:** the server auto-embeds the query `text` server-side (`AnhurDB/server/handler/search_query_vector.go::resolveSearchQueryVectorB64`, since 2026-07-15) and blends it with FTS5 for hybrid ranking — callers do not need to submit a vector. `smart_search` remains the weight-boosted lexical door (MCP: `search` with `strategy=lexical`; MCP `recall` is the RRF fan-out) for callers who want lexical-weighted ranking instead. |
-| `smart_search` | Same scope enum via `?scope=` (default `sessions`). Prefer for conceptual text queries (weight-boosted FTS). |
+| `smart_search` | Same scope enum via `?scope=` (default `sessions`). Purely lexical (weight-boosted FTS); use it for literal terms. `search` is the conceptual (hybrid) entry point. |
 | `search_by_type` | Tenant-store type index only — **no `scope` / not a Shared Data plane switch**. Use `search_*` helpers or `scope=` for specialty docs. |
 | `/search/global` | Server deprecated alias only — SDKs must not call it. |
 | `count_by_type` | Implemented by paging the manifest. |
 | `add` vs `create` | **Session-first:** `create_session` (or `open_session`) before any write. **Write paths:** `add(text, mode="ingest")` → `POST /ingest` (episodic + async extraction, LLM billed). `create(...)` → `POST /records` (one typed record, no extraction). **Trap:** `add` with pinned `type`/`score`/`metadata` skips ingest and hits `/records`. Never both for the same turn. Unregistered client session → fail loud before HTTP. |
-| `create` | Python uses `CreateRequest`; Go uses options; TypeScript uses `CreateOptions`. |
+| `create` | Python uses keyword arguments (`create(session_id, content, *, type=..., ...)`); Go uses options; TypeScript uses `CreateOptions`. |
 | `query` | Python/Go return record lists; TypeScript returns `{ records, count }`. |
 | `query` AST validation | Since 2026-07-28 the server rejects a malformed filter with a **named HTTP 400** instead of dropping the predicate: bare value instead of an operator object, empty operator object `{}`, empty `$in`, unknown operator, and a non-scalar operator value. The dropped predicate used to widen the result set and answer 200 — a silent wrong answer. Client-side pre-validation reached parity in Go SDK v2.0.13 (2026-07-30); one narrow, structural residual difference remains — see "Known parity gaps". |
 | Anchor policy | SDKs send one request. Server returns HTTP 422 if no episodic anchor exists. |
@@ -284,7 +284,7 @@ enforced at the same layer in all three, not just server-side.
 | Empty `$in` guarded before the request | yes (`AnhurQueryError`, amended 2026-11-22: the table said "no") | yes (`AnhurQueryError`, same amendment) | yes, since v2.0.13 — `QueryOp.hasEmptyInList()` gives it a **dedicated** message (`$in requires a non-empty list of values`), distinct from the generic "no operator" case |
 
 **Residual gap — `$eq: null` is still not expressible from Go.** `QueryOp.Eq`
-is `interface{}` tagged `omitempty` (`v2/golang/client/types.go`); a Go `nil`
+is `interface{}` tagged `omitempty` (`v2/golang/client/query_request.go`); a Go `nil`
 interface value is indistinguishable from an unset field, so neither
 `Validate()` nor the wire encoding can tell "caller wants `$eq: null`" apart
 from "caller set nothing" — `Validate()` reports the latter:
@@ -405,7 +405,7 @@ Pinned by `client/envelope_only_test.go`, `tests/test_envelope_rule.py`,
 
 - All three SDKs build and pass unit tests.
 - Every row in the table above is implemented in all three languages.
-- Default cloud URL is `https://anhurdb.yoven.ai`.
+- Default cloud URL is `https://db.anhur.io`.
 - Entity type whitelist uses `organization`, not `org`.
 
 ## wait_for_upload (2026-08-07)
@@ -416,7 +416,7 @@ follower que ainda não aplicou a entrada devolve **404 legítimo e transiente**
 (read-your-writes). Antes deste helper cada cliente tratava isso de um jeito —
 o runner Go tolerava, o Python morria, o TS passava por sorte de timing.
 
-Contrato (defaults iguais nos três: timeout 120s, interval 5s, grace 30s):
+Contrato (defaults: Go e TypeScript timeout 120s, interval 5s, grace 30s; Python timeout 120s, interval 2s, grace 10s — divergência real do código, registrada em 2026-12-06, não corrigida na 4.2.0):
 
 - 404 **dentro** da janela de graça → estado "pendente", continua o polling.
 - 404 **além** da graça → o erro real re-emerge (`ErrNotFound` /

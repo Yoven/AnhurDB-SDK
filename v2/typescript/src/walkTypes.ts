@@ -8,7 +8,7 @@
  * GROUND TRUTH: `AnhurDB/server/handler/record_search_graph.go`. The BFS
  * route writes `{nodes, edges, truncated}` at :220-222; the semantic route
  * writes `{nodes, edges}` at :337-340 — no `truncated`. Both were re-proved
- * live on 2026-09-14 against `https://anhurdb.yoven.ai` with `seed_id: 18`.
+ * live on 2026-09-14 against `https://db.anhur.io` with `seed_id: 18`.
  *
  * @module
  */

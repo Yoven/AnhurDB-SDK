@@ -201,7 +201,7 @@ def test_body_over_one_mebibyte_gets_the_short_message(ast_fixture):
 def test_bound_parameter_limit_turns_a_caller_mistake_into_a_500(ast_fixture):
     """A caller mistake reported as a SERVER error, and marked retryable.
 
-    Measured live on 2026-09-14 against https://anhurdb.yoven.ai: the endpoint
+    Measured live on 2026-09-14 against https://db.anhur.io: the endpoint
     answers 200 while the query needs at most 32 766 bound parameters and 500
     ``{"error":"database error"}`` at 32 767. That is SQLITE_MAX_VARIABLE_NUMBER,
     and the budget is shared by the WHOLE query, not by one operator: with a

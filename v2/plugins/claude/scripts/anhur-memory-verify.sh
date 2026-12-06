@@ -443,8 +443,8 @@ fi
 engine_path=""
 if [ -n "$installed_dir" ] && [ -d "$installed_dir" ]; then
     hooks_file="$installed_dir/hooks/hooks.json"
-    if [ -f "$hooks_file" ] && grep -q 'recall' "$hooks_file" && grep -q 'persist' "$hooks_file"; then
-        record_ok "hooks declared: SessionStart->recall, Stop/SessionEnd->persist ($hooks_file)"
+    if [ -f "$hooks_file" ] && grep -q 'anhur-claude-memory recall' "$hooks_file" && grep -q 'anhur-claude-memory turn-recall' "$hooks_file" && grep -q 'anhur-claude-memory persist' "$hooks_file" && grep -q 'anhur-claude-memory precompact' "$hooks_file"; then
+        record_ok "hooks declared: SessionStart->recall, UserPromptSubmit->turn-recall, Stop/SessionEnd->persist, PreCompact->precompact ($hooks_file)"
     else
         record_fail "installed snapshot has no usable hooks/hooks.json — nothing will recall or persist" \
             "claude plugin update $plugin_id"
@@ -511,7 +511,7 @@ else
         # nothing there to destroy.
         if [ ! -e "$real_env_file" ]; then
             record_fail "engine CANNOT read a key: $real_env_file does not exist — memory is not being saved" \
-                "install -m 700 -d '$real_state_dir' && umask 177 && printf 'export ANHUR_API_KEY=\"anhur_…\"\\nexport ANHUR_URL=\"https://anhurdb.yoven.ai\"\\nexport ANHUR_CONTAINER=\"claude-ltm\"\\n' > '$real_env_file'"
+                "install -m 700 -d '$real_state_dir' && umask 177 && printf 'export ANHUR_API_KEY=\"anhur_…\"\\nexport ANHUR_URL=\"https://db.anhur.io\"\\nexport ANHUR_CONTAINER=\"claude-ltm\"\\n' > '$real_env_file'"
         elif [ ! -r "$real_env_file" ]; then
             record_fail "engine CANNOT read a key: $real_env_file exists but is not readable — memory is not being saved" \
                 "chmod 600 '$real_env_file'"
@@ -559,7 +559,7 @@ fi
 # this line must move with it, or the verifier will probe a different server than the engine.
 anhur_url="${ANHUR_URL:-}"
 [ -n "$anhur_url" ] || anhur_url=$(env_file_value "$real_env_file" ANHUR_URL || printf '')
-[ -n "$anhur_url" ] || anhur_url="https://anhurdb.yoven.ai"
+[ -n "$anhur_url" ] || anhur_url="https://db.anhur.io"
 anhur_url=${anhur_url%/}
 
 real_container="${ANHUR_CONTAINER:-}"

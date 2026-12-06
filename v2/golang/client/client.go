@@ -39,7 +39,7 @@ import (
 
 // DefaultCloudURL is the production AnhurDB cloud endpoint.
 // Self-hosted users pass WithURL("http://localhost:8000").
-const DefaultCloudURL = "https://anhurdb.yoven.ai"
+const DefaultCloudURL = "https://db.anhur.io"
 
 // Memory is the primary entry point for the AnhurDB Go SDK.
 //

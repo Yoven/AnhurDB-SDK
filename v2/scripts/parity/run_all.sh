@@ -5,7 +5,7 @@
 # Required env:
 #   ANHUR_API_KEY    — tenant or master key
 # Optional:
-#   ANHUR_URL        — default https://anhurdb.yoven.ai
+#   ANHUR_URL        — default https://db.anhur.io
 #   ANHUR_TENANT_ID  — shared tenant for all three probes (default: each probe
 #                      mints its own throwaway sdk-<lang>-parity-<unix> tenant)
 #
@@ -19,7 +19,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export ANHUR_URL="${ANHUR_URL:-https://anhurdb.yoven.ai}"
+export ANHUR_URL="${ANHUR_URL:-https://db.anhur.io}"
 
 if [[ -z "${ANHUR_API_KEY:-}" ]]; then
   echo "FAIL: ANHUR_API_KEY is required" >&2

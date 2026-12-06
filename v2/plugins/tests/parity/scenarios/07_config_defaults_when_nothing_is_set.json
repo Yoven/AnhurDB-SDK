@@ -10,7 +10,7 @@
   "expect": {
     "api_key_source": "missing",
     "api_key_fingerprint": "",
-    "url": "https://anhurdb.yoven.ai",
+    "url": "https://db.anhur.io",
     "container": "hermes-ltm",
     "state_dir": "~/.anhur-hermes-memory",
     "vars_loaded": 0

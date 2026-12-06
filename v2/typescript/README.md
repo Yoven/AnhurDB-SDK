@@ -1,10 +1,10 @@
 # anhurdb
 
-TypeScript SDK for [AnhurDB](https://anhur.yoven.ai) — cognitive memory for AI agents.
+TypeScript SDK for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
-> **Open Beta:** get an API key in [ControlPlane](https://anhur.yoven.ai/app), then point the SDK at `https://anhurdb.yoven.ai` (default).
+> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
-Zero runtime dependencies. Works with Node 18+, Deno, Bun, and Cloudflare Workers.
+Zero runtime dependencies. Requires Node 18+ (also Deno and Bun with Node compatibility). Not supported on Cloudflare Workers or browsers: the package reads `process.env` at load and imports `node:fs/promises` for export downloads.
 
 ## Quickstart
 
@@ -28,10 +28,10 @@ Tarballs ship on [GitHub Releases](https://github.com/Yoven/AnhurDB-SDK/releases
 
 ```bash
 npm install \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/typescript/v4.1.0/anhurdb-4.1.0.tgz
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/typescript/v4.2.0/anhurdb-4.2.0.tgz
 ```
 
-> The pin above names the `v2/typescript/v4.1.0` tarball, which matches
+> The pin above names the `v2/typescript/v4.2.0` tarball, which matches
 > `SDK_VERSION` in this tree. Go and Python ship the same number.
 >
 > **4.0.0 is breaking (legacy removal).** `updateConsolidateIds` → `linkConsolidated`;
@@ -421,9 +421,9 @@ request was sent.
 | Option     | Type     | Default                     | Description                     |
 |------------|----------|-----------------------------|---------------------------------|
 | `apiKey`   | `string` | *required*                  | Your AnhurDB API key            |
-| `url`      | `string` | `https://anhurdb.yoven.ai`  | Server URL                      |
+| `url`      | `string` | `https://db.anhur.io`  | Server URL                      |
 | `userId`   | `string` | derived from apiKey hash    | User/agent identifier           |
-| `tenantId` | `string` | —                           | Tenant ID (multi-tenant setups); `[A-Za-z0-9_-]`, ≤ 64, else the constructor throws `AnhurQueryError` |
+| `tenantId` | `string` | —                           | Tenant ID (multi-tenant setups); `[A-Za-z0-9_-]`, ≤ 133 (composite store name), else the constructor throws `AnhurQueryError` |
 
 ### Methods Summary
 
@@ -468,7 +468,7 @@ travels in the body).
 ```ts
 import { ClientAPI } from "anhurdb";
 
-// url defaults to https://anhurdb.yoven.ai, like Memory; pass url for self-hosted.
+// url defaults to https://db.anhur.io, like Memory; pass url for self-hosted.
 const api = new ClientAPI({ clientKey });
 const child = await api.createChild(accountRef); // created=true once, then false with the same id
 await api.createChildTenant(child.child_client_id, {
@@ -546,6 +546,29 @@ Refusals are `AnhurClientAPIError` (`code`: `recipient_required`,
 (a plain object literal cannot). `manifest_sha256` is the hash of `MANIFEST.json`
 inside the package — verify it after decrypting, not against the downloaded file.
 Node only (the download writes to disk).
+
+## Additional methods
+
+Public `Memory` methods that the tables above do not list:
+
+| Method | What it does |
+|---|---|
+| `health()` | Server health |
+| `forget(memoryId?)` | Stub, not a hard removal; `delete` is a soft delete (archive) |
+| `listTypes()` | Canonical record types (local, no network call) |
+| `listChat(sessionUuid, ...)` | Records of one session, metadata only |
+| `getGrounding(recordId, ...)` | Provenance subgraph of a record |
+| `manifestGlobal(...)` / `manifestSession(sessionUuid, ...)` | Cross-session / single-session manifest |
+| `countByType()` | Record counts per type |
+| `linkConsolidated(...)` / `appendMainIds(...)` / `appendMainLinks(...)` / `appendRelatedIds(...)` | Edge writes |
+| `searchWithRetrieval(query, sessions, options?)` | Same as `search()` but returns the full envelope |
+| `createInSession(text, sessionUuid)` | Stores text as an episodic record under an existing session |
+| `openSession()` / `newSession()` | Async session id + register / local id only |
+| `getAcervoPage(docKey, pageNumber, variant?)` / `getAcervoSubscription()` / `searchPublicLibrary` / `searchLibraryAll` | L4 acervo (new in 4.2.0) |
+| `ClientAPI.baseUrl` | Resolved base URL of the client API |
+
+`waitForUpload` defaults: timeout 120 s, interval 5 s, not-found grace 30 s (Python uses 2 s / 10 s).
+`MemoryOptions` has no timeout field: the request timeout comes from `ANHUR_REQUEST_TIMEOUT_MS`.
 
 ## Error Handling
 

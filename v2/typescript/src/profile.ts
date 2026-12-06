@@ -23,7 +23,7 @@ import { emptyProfile, type ProfileResult } from "./profileTypes.js";
  * `AnhurDB/server/handler/profile.go:63-66` takes the tenant from the auth
  * middleware context (`getTenantID`) and reads `tag` only from the query
  * string, so no value of `tag` can reach another tenant's data. Measured live
- * on 2026-09-14 against `https://anhurdb.yoven.ai` with the owner key:
+ * on 2026-09-14 against `https://db.anhur.io` with the owner key:
  *
  *     ?tag=<own container>   -> 200, total_records 3577
  *     ?tag=<other container> -> 200, total_records 6     (accepted and served)

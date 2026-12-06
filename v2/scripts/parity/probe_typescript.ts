@@ -29,7 +29,7 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const baseUrl = process.env.ANHUR_URL ?? "https://anhurdb.yoven.ai";
+  const baseUrl = process.env.ANHUR_URL ?? "https://db.anhur.io";
   const tenantId =
     process.env.ANHUR_TENANT_ID ?? `sdk-ts-parity-${Math.floor(Date.now() / 1000)}`;
   console.log(`SDK=typescript URL=${baseUrl} TENANT=${tenantId}`);

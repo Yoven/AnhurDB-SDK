@@ -9,7 +9,7 @@
  * catch a phantom — that is why the key-set assertions are here.
  *
  * All wire samples below are live responses captured on 2026-09-14 against
- * https://anhurdb.yoven.ai, or the literal the handler writes.
+ * https://db.anhur.io, or the literal the handler writes.
  */
 
 import { describe, it } from "node:test";

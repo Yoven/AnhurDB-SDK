@@ -68,7 +68,7 @@ export interface MemoryOptions {
   apiKey: string;
 
   /**
-   * Server URL. Defaults to `https://anhurdb.yoven.ai`.
+   * Server URL. Defaults to `https://db.anhur.io`.
    * Pass `http://localhost:8000` for a self-hosted server.
    */
   url?: string;

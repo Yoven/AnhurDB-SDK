@@ -1,6 +1,6 @@
 # AnhurDB memory provider for the Hermes Agent
 
-Sovereign long-term memory for [Hermes Agent](https://github.com/hermes-agent),
+Sovereign long-term memory for [Hermes Agent](https://github.com/NousResearch/hermes-agent),
 backed by AnhurDB. It is a **memory provider plugin** (`MemoryProvider`), not a
 Claude Code plugin — the Hermes Agent has its own plugin format and would never
 load the hook-based layout that lives in `../hermes/`.
@@ -36,7 +36,7 @@ which interpreter it uses, then install into that one:
 ```bash
 HERMES_PYTHON="$(tr '\0' ' ' < /proc/$(pgrep -f 'hermes_cli.main' | head -n 1)/cmdline | cut -d' ' -f1)"
 uv pip install --python "$HERMES_PYTHON" \
-  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.1.0/anhurdb-4.1.0-py3-none-any.whl
+  https://github.com/Yoven/AnhurDB-SDK/releases/download/v2/python/v4.2.0/anhurdb-4.2.0-py3-none-any.whl
 ```
 
 With no Hermes running, the plugin itself tells you: its log prints the exact

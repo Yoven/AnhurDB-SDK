@@ -31,7 +31,7 @@ which both Python and TypeScript still forward unvalidated by design.
 
 Run with::
 
-    ANHUR_LIVE_AST=1 ANHUR_API_KEY=... ANHUR_URL=https://anhurdb.yoven.ai \\
+    ANHUR_LIVE_AST=1 ANHUR_API_KEY=... ANHUR_URL=https://db.anhur.io \\
         pytest tests/test_ast_query_live_null_contract.py -q
 """
 

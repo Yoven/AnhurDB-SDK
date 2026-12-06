@@ -28,7 +28,7 @@ from live_field_sets import WIRE_CONTRACTS
 
 LIVE_ENABLED = os.environ.get("ANHUR_LIVE_AST") == "1"
 API_KEY = os.environ.get("ANHUR_API_KEY", "")
-BASE_URL = os.environ.get("ANHUR_URL", "https://anhurdb.yoven.ai")
+BASE_URL = os.environ.get("ANHUR_URL", "https://db.anhur.io")
 
 requires_live = pytest.mark.skipif(
     not (LIVE_ENABLED and API_KEY),

@@ -47,7 +47,7 @@ from anhurdb.models.record import CreateRequest
 # `pytest` run on a laptop with no key stays green and fast.
 LIVE_ENABLED = os.environ.get("ANHUR_LIVE_AST") == "1"
 API_KEY = os.environ.get("ANHUR_API_KEY", "")
-BASE_URL = os.environ.get("ANHUR_URL", "https://anhurdb.yoven.ai")
+BASE_URL = os.environ.get("ANHUR_URL", "https://db.anhur.io")
 
 WIRE_LOG_PATH = os.environ.get(
     "AST_WIRE_LOG",

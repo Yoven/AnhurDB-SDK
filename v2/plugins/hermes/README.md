@@ -6,7 +6,7 @@
 > [`../hermes-agent/`](../hermes-agent/README.md). Ver `../docs/PLUGIN_PLATFORMS.md`, seção 3.
 
 Give a second, isolated agent identity — **Hermes** — a **persistent, sovereign long-term memory**
-backed by [AnhurDB](https://anhur.yoven.ai).
+backed by [AnhurDB](https://anhur.io).
 
 This plugin is the **same engine** as the default [`anhurdb-memory`](../claude) plugin (they share
 `github.com/anhurdb/anhur-memory-core` so they never drift). The only difference is **identity**: the
@@ -36,7 +36,7 @@ AnhurDB **MCP tools** for explicit recall/store during a session.
 ```
 plugins/hermes/
 ├── .claude-plugin/plugin.json    # plugin manifest (name: anhurdb-memory-hermes)
-├── .mcp.json                     # registers the AnhurDB MCP server (https://anhurdb.yoven.ai/mcp)
+├── .mcp.json                     # registers the AnhurDB MCP server (https://db.anhur.io/mcp)
 ├── hooks/hooks.json              # SessionStart→recall, Stop+SessionEnd→persist
 ├── cmd/anhur-hermes-memory/      # thin main → core.Run with the Hermes identity
 │   └── main.go
@@ -50,7 +50,7 @@ plugins/core/                     # the SHARED engine (imported by claude + herm
 
 ## Prerequisites
 
-- An AnhurDB endpoint at `ANHUR_URL` — `https://anhurdb.yoven.ai`.
+- An AnhurDB endpoint at `ANHUR_URL` — `https://db.anhur.io`.
 - **No Go toolchain** for a marketplace install — prebuilt binaries ship for macOS and Linux
   (arm64/amd64). Go 1.24+ is only needed to build from source.
 - A **per-tenant** AnhurDB API key for the Hermes tenant (not the master key) — the same key the MCP
@@ -70,7 +70,7 @@ plugins/core/                     # the SHARED engine (imported by claude + herm
 2. **Configure** the environment (see `.env.example`). At minimum:
    ```bash
    export ANHUR_API_KEY="anhur_…your_hermes_tenant_key…"
-   export ANHUR_URL="https://anhurdb.yoven.ai"
+   export ANHUR_URL="https://db.anhur.io"
    export ANHUR_CONTAINER="hermes-ltm"
    ```
    Put these where they reach the Claude Code process (shell profile, or a gitignored file you
@@ -83,14 +83,11 @@ plugins/core/                     # the SHARED engine (imported by claude + herm
    > nothing is lost (it's still there under the old name), it just isn't re-surfaced. So pick a
    > stable value now.
 
-3. **Install the plugin** from the `anhur` marketplace (its manifest is at the repo root):
-   ```
-   /plugin marketplace add Yoven/AnhurDB-SDK
-   /plugin install anhurdb-memory-hermes@anhur
-   ```
-   The hooks call `${CLAUDE_PLUGIN_ROOT}/bin/anhur-hermes-memory` — the committed wrapper, which
-   execs the prebuilt binary for your OS/arch. Prefer no marketplace at all? `make install` puts the
-   engine on a stable path and you wire three hooks yourself — see ../claude/README.md → Option B.
+3. **Install the plugin.** The hermes plugin is no longer in the `anhur` marketplace (its
+   manifest lists only `anhurdb-memory`), so `/plugin install anhurdb-memory-hermes@anhur` does not
+   work. For Hermes Agent use `../hermes-agent` (see its INSTALL.md). To wire this engine by hand,
+   `make install` puts it on a stable path and you wire the five hooks yourself — see
+   ../claude/README.md -> Option B.
 
 4. **Start a new session.** On startup the Hermes AnhurDB memory is injected; after each turn it
    persists.
@@ -98,7 +95,7 @@ plugins/core/                     # the SHARED engine (imported by claude + herm
 ## Verify it works (without waiting for a session)
 
 ```bash
-export ANHUR_API_KEY="…" ANHUR_URL="https://anhurdb.yoven.ai" ANHUR_CONTAINER="hermes-ltm"
+export ANHUR_API_KEY="…" ANHUR_URL="https://db.anhur.io" ANHUR_CONTAINER="hermes-ltm"
 
 # Recall: prints your <anhur-memory> block.
 ./bin/anhur-hermes-memory recall </dev/null

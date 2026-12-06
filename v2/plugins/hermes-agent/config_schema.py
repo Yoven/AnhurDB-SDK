@@ -26,7 +26,7 @@ def build_config_schema(config: Optional[AnhurPluginConfig]) -> List[Dict[str, A
             "secret": True,
             "required": True,
             "env_var": "ANHUR_API_KEY",
-            "url": "https://anhurdb.yoven.ai",
+            "url": "https://db.anhur.io",
         },
         {
             "key": "url",

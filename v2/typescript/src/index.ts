@@ -8,7 +8,7 @@
  * ```ts
  * import { Memory, sessionsAll } from "anhurdb";
  *
- * const mem = new Memory({ apiKey: "anhur_xxx", url: "https://anhurdb.yoven.ai" });
+ * const mem = new Memory({ apiKey: "anhur_xxx", url: "https://db.anhur.io" });
  * const sessionId = await mem.createSession();
  * await mem.add("I'm a data scientist at Google", { mode: "ingest", sessionId });
  * const results = await mem.search("what does this user do?", sessionsAll());

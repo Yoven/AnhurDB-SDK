@@ -54,7 +54,7 @@ async def main() -> int:
         print("FAIL: ANHUR_API_KEY required", file=sys.stderr)
         return 1
 
-    base_url = os.environ.get("ANHUR_URL", "https://anhurdb.yoven.ai")
+    base_url = os.environ.get("ANHUR_URL", "https://db.anhur.io")
     tenant_id = os.environ.get("ANHUR_TENANT_ID") or f"sdk-py-parity-{int(time.time())}"
     print(f"SDK=python URL={base_url} TENANT={tenant_id}")
 

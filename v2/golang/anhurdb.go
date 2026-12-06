@@ -34,7 +34,7 @@ func NewMemory(apiKey string, opts ...client.Option) *client.Memory {
 
 // Re-export option constructors so callers don't need a separate import.
 
-// WithURL sets the AnhurDB server URL (default: https://anhurdb.yoven.ai).
+// WithURL sets the AnhurDB server URL (default: https://db.anhur.io).
 var WithURL = client.WithURL
 
 // WithUserID sets an explicit container tag (user identifier).
