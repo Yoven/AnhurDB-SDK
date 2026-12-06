@@ -53,6 +53,13 @@ type AcervoProvenance struct {
 	DocumentTitle string `json:"document_title,omitempty"`
 	// DocumentFilename is the original file name ("" = unknown).
 	DocumentFilename string `json:"document_filename,omitempty"`
+	// SourceURL is the document's official URL as the operator supplied it ("" = none). It is
+	// DATA to cite: the SDK never fetches or follows it.
+	SourceURL string `json:"source_url,omitempty"`
+	// ValidFrom is the first day ("YYYY-MM-DD", UTC) the rule is in force; "" = no lower bound.
+	ValidFrom string `json:"valid_from,omitempty"`
+	// ValidTo is the last day, inclusive ("YYYY-MM-DD", UTC); "" = no upper bound.
+	ValidTo string `json:"valid_to,omitempty"`
 }
 
 // AcervoLegMeta is the L4 leg's own report inside RetrievalMeta.Acervo.

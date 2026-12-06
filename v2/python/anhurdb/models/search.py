@@ -98,6 +98,11 @@ class AcervoProvenance(BaseModel):
     page_next: int = Field(default=0)
     document_title: str = Field(default="")
     document_filename: str = Field(default="")
+    # ADR-0049 §9 validity. ``source_url`` is DATA to cite: the SDK never fetches it. ``valid_from``
+    # / ``valid_to`` are "YYYY-MM-DD" (UTC, ``valid_to`` inclusive); "" = no bound on that side.
+    source_url: str = Field(default="")
+    valid_from: str = Field(default="")
+    valid_to: str = Field(default="")
 
 
 class AcervoLegMeta(BaseModel):

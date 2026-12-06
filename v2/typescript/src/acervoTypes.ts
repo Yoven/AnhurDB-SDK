@@ -41,6 +41,15 @@ export interface AcervoProvenance {
   document_title?: string;
   /** Original file name. */
   document_filename?: string;
+  /**
+   * ADR-0049 §9 validity. Each is omitted by the server when absent. `source_url` is the
+   * operator-supplied official URL: DATA to cite, never fetched by the SDK.
+   */
+  source_url?: string;
+  /** First day the rule is in force (`YYYY-MM-DD`, UTC); absent = no lower bound. */
+  valid_from?: string;
+  /** Last day, inclusive (`YYYY-MM-DD`, UTC); absent = no upper bound. */
+  valid_to?: string;
 }
 
 /** The page variants the server serves; `webp` is its default. */

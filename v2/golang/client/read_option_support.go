@@ -54,6 +54,7 @@ func readOptionUses(cfg searchConfig) []readOptionUse {
 		{"WithDebugSignals", cfg.debugSignals},
 		{"WithDescend", cfg.descend},
 		{"WithSpecializations", len(cfg.specializations) > 0},
+		{"WithAcervoAsOf", cfg.acervoAsOf != ""},
 	}
 }
 

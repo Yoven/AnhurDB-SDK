@@ -22,7 +22,8 @@ import type { SearchOptions } from "./searchTypes.js";
 export abstract class MemoryAcervoApi extends MemorySearchApi {
   /**
    * Search ONLY the integrator acervo (`scope=public_library`). `sessions` is mandatory — see
-   * {@link MemorySearchApi.search}. Pass `{ specializations: [...] }` to name the partitions;
+   * {@link MemorySearchApi.search}. Pass `{ specializations: [...] }` to name the partitions and
+   * `{ acervoAsOf: "YYYY-MM-DD" }` for the day the rule was in force (ADR-0049 §9);
    * a caller-supplied `scope` is overridden (the method name is the promise).
    */
   async searchPublicLibrary(

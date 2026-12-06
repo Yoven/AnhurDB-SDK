@@ -191,6 +191,13 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 	if len(cfg.specializations) > 0 {
 		payload["specializations"] = cfg.specializations
 	}
+	// ADR-0049 §9: the L4-only reference day. Separate key from the store-leg `as_of`.
+	if acervoAsOfErr := validateAcervoAsOfForScope(cfg.scope, cfg.acervoAsOf); acervoAsOfErr != nil {
+		return nil, acervoAsOfErr
+	}
+	if cfg.acervoAsOf != "" {
+		payload["acervo_as_of"] = cfg.acervoAsOf
+	}
 
 	respBytes, err := m.conn.PostRead(ctx, "/api/v1/search", payload)
 	if err != nil {

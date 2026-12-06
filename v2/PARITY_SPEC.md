@@ -516,3 +516,28 @@ the server code, 5xx/503 is retryable. Binary transport: Go reuses `handleRespon
 Scope selection (unchanged): `scope` is forwarded verbatim by all three SDKs and never validated
 against a closed list; `sessions`, `tenant_shared`, `client_shared`, `shared_all`, `public_library`
 and `library_all` all work through `search(..., scope)` plus the named wrappers.
+
+## L4 validity and the acervo reference day (ADR-0049 §9, amendment f — unreleased, 2026-12-06)
+
+`provenance_detail` (`AcervoProvenance`) gains three optional keys (server `omitempty`):
+
+| Wire key | Go | Python | TypeScript | Meaning |
+|---|---|---|---|---|
+| `source_url` | `SourceURL string` | `source_url: str = ""` | `source_url?: string` | official URL as the operator supplied it; DATA to cite, never fetched by the SDK |
+| `valid_from` | `ValidFrom string` | `valid_from: str = ""` | `valid_from?: string` | `YYYY-MM-DD` (UTC); absent = no lower bound |
+| `valid_to` | `ValidTo string` | `valid_to: str = ""` | `valid_to?: string` | `YYYY-MM-DD` (UTC), inclusive; absent = no upper bound |
+
+Search request key `acervo_as_of` (`YYYY-MM-DD`): the reference day for the L4 leg ONLY (which rule
+was in force that day). It is NOT `as_of` (an RFC3339 instant that rewinds the L1/L2/L3 stores):
+different key, format and reach; never merged.
+
+| SDK | Option |
+|---|---|
+| Go | `WithAcervoAsOf(day string)` (a `SearchOption`; works with `SearchPublicLibrary`/`SearchLibraryAll`) |
+| Python | `acervo_as_of=` kwarg of `search` / `search_with_retrieval` / `search_public_library` / `search_library_all` |
+| TypeScript | `acervoAsOf` in `SearchOptions` (also via `searchPublicLibrary` / `searchLibraryAll`) |
+
+Rules, identical in the three and mirroring the server (`ParseAcervoAsOf`): strict `YYYY-MM-DD` (no
+trimming, no timestamps, no one-digit months), year 1900..2099, empty/unset = omitted (server: today,
+UTC); accepted ONLY with scopes `public_library` and `library_all`. Any other scope or a malformed
+day is refused locally with `INVALID_PARAM` (`invalid_request`), no request sent.

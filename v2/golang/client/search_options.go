@@ -31,6 +31,9 @@ type searchConfig struct {
 	// specializations names the L4 acervo especializacoes to read (ADR-0048). Empty
 	// means omit: the server then reads the tenant's HOME list.
 	specializations []string
+	// acervoAsOf is the L4-only reference day (YYYY-MM-DD). Empty means omit (server: today).
+	// Distinct from asOf below, which is an RFC3339 instant for the store legs.
+	acervoAsOf string
 	// keyword is an optional free-text filter (query param "q") honoured by
 	// SearchByType. Empty means omit.
 	keyword string

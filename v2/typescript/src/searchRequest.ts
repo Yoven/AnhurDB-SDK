@@ -27,7 +27,7 @@
 
 import type { MemoryRecord } from "./types.js";
 import type { AcervoProvenance } from "./acervoTypes.js";
-import { validateSpecializations } from "./acervoScopes.js";
+import { validateAcervoAsOf, validateSpecializations } from "./acervoScopes.js";
 // The mode vocabulary and its two validators live in searchMode.ts, beside the
 // response-side check that proves the server honoured them (2026-09-05 split).
 import { validateSearchMode, validateSemanticTimeoutMs } from "./searchMode.js";
@@ -156,6 +156,11 @@ export function buildSearchPayload(
   const specializations = validateSpecializations(payload.scope, options?.specializations);
   if (specializations.length > 0) {
     payload.specializations = specializations;
+  }
+  // ADR-0049 §9: the L4-only reference DAY, a different wire key from the store-leg `as_of`.
+  const acervoAsOf = validateAcervoAsOf(payload.scope, options?.acervoAsOf);
+  if (acervoAsOf !== "") {
+    payload.acervo_as_of = acervoAsOf;
   }
   return payload;
 }

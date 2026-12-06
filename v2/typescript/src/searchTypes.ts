@@ -145,6 +145,14 @@ export interface SearchOptions {
    * {@link RetrievalMeta.refused_specializations} and the accepted names' hits still arrive.
    */
   specializations?: string[];
+  /**
+   * ADR-0049 §9: the reference DAY of the L4 leg ONLY (`"YYYY-MM-DD"`, UTC): which acervo rule was
+   * in force that day. Valid ONLY with scope `public_library` or `library_all`; a malformed day
+   * (no trimming, no timestamps, no one-digit months, year outside 1900..2099) or any other scope
+   * is refused locally with `INVALID_PARAM`. Unset/empty = omitted (the server uses today). Sent
+   * as wire key `acervo_as_of`; it is NOT an RFC3339 instant and NOT the store legs' `as_of`.
+   */
+  acervoAsOf?: string;
 }
 
 /**
@@ -190,5 +198,7 @@ export interface SearchPayload {
   descend?: boolean;
   /** ADR-0048. Omitted when empty/`undefined`; the server then reads the tenant's HOME list. */
   specializations?: string[];
+  /** ADR-0049 §9. Omitted when empty/`undefined`; the server then uses today (UTC). */
+  acervo_as_of?: string;
 }
 
