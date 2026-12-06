@@ -89,6 +89,15 @@ class AcervoProvenance(BaseModel):
     acervo_version: str = Field(default="")
     doc_key: str = Field(default="")
     tipo: str = Field(default="")
+    # ADR-0049 page fields. The server omits them (omitempty) when the hit is not a page; pages
+    # are 1-based, so 0 / False / "" all mean "no page". Open one with ``get_acervo_page``.
+    page_start: int = Field(default=0)
+    page_end: int = Field(default=0)
+    has_page_image: bool = Field(default=False)
+    page_prev: int = Field(default=0)
+    page_next: int = Field(default=0)
+    document_title: str = Field(default="")
+    document_filename: str = Field(default="")
 
 
 class AcervoLegMeta(BaseModel):

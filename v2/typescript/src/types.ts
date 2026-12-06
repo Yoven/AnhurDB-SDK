@@ -57,7 +57,7 @@ export type {
   SearchWithRetrievalResult,
   TypeListingResult,
 } from "./searchResults.js";
-export type { AcervoLegMeta, AcervoProvenance, AcervoSubscription } from "./acervoTypes.js";
+export type { AcervoLegMeta, AcervoPage, AcervoPageVariant, AcervoProvenance, AcervoSubscription } from "./acervoTypes.js";
 // `GET /api/v1/search/smart` answers a different shape entirely — see
 // smartSearchResults.ts for why it is not folded into SearchResult.
 export type {

@@ -11,7 +11,8 @@
  * @module
  */
 
-import type { AcervoSubscription } from "./acervoTypes.js";
+import type { AcervoPage, AcervoPageVariant, AcervoSubscription } from "./acervoTypes.js";
+import { AnhurError } from "./errors.js";
 import { SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY } from "./acervoScopes.js";
 import { MemorySearchApi } from "./search.js";
 import type { SearchResult } from "./searchResults.js";
@@ -57,5 +58,46 @@ export abstract class MemoryAcervoApi extends MemorySearchApi {
       home: data?.home ?? [],
       consultable: data?.consultable ?? [],
     };
+  }
+
+  /**
+   * Open ONE page of an acervo hit
+   * (`GET /api/v1/acervo/pages/{doc_key}/{page_number}?variant=...`).
+   *
+   * `docKey` / `pageNumber` come from `hit.provenance_detail` (`doc_key`, `page_start`,
+   * `page_prev`, `page_next`). `variant` is `"webp"` (default), `"thumb"` (both `image/webp`) or
+   * `"text"` (`text/plain`).
+   *
+   * Junior Tip [404 means "not for you OR not there"]: the server answers an unsubscribed
+   * tenant, a bad parameter and a missing page with the SAME 404 (no existence oracle), so the
+   * `not_found` error is never worth retrying.
+   *
+   * @throws {AnhurError} `INVALID_PARAM` (invalid_request) for an empty `docKey`,
+   *   `pageNumber < 1` or an unknown `variant` — no request is sent.
+   */
+  async getAcervoPage(
+    docKey: string,
+    pageNumber: number,
+    variant: AcervoPageVariant = "webp"): Promise<AcervoPage> {
+    if (typeof docKey !== "string" || docKey.trim() === "") {
+      throw new AnhurError("INVALID_PARAM: 'docKey' must not be empty", undefined, "invalid_request");
+    }
+    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+      throw new AnhurError(
+        `INVALID_PARAM: 'pageNumber' must be an integer >= 1 (pages are 1-based), got ${String(pageNumber)}`,
+        undefined,
+        "invalid_request");
+    }
+    if (variant !== "webp" && variant !== "thumb" && variant !== "text") {
+      throw new AnhurError(
+        `INVALID_PARAM: 'variant' must be "webp", "thumb" or "text", got ${JSON.stringify(variant)}`,
+        undefined,
+        "invalid_request");
+    }
+    await this.searchTagReady;
+    // encodeURIComponent: a "/" inside a URL docKey must stay in ONE path segment (%2F).
+    return this.searchTransport.getBytes(
+      `/api/v1/acervo/pages/${encodeURIComponent(docKey)}/${pageNumber}`,
+      { variant });
   }
 }

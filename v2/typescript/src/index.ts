@@ -61,6 +61,8 @@ export type {
   AcervoProvenance,
   AcervoLegMeta,
   AcervoSubscription,
+  AcervoPage,
+  AcervoPageVariant,
   RetrievalMeta,
   // ADR-0031 search controls and signals
   SearchMode,

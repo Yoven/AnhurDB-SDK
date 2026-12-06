@@ -11,11 +11,16 @@ integration cannot start paying for (or leaking into) a plane it never asked for
 """
 
 from typing import Any, List, Sequence
+from urllib.parse import quote
 
 from .connection import HTTPConnection
 from .acervo_scopes import SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY
 from .search import HybridSearchMixin
-from ..models import AcervoSubscription, SearchResult
+from .exceptions import AnhurError
+from ..models import AcervoPage, AcervoSubscription, SearchResult
+
+#: Page variants the server serves; ``webp`` is its default.
+ACERVO_PAGE_VARIANTS = ("webp", "thumb", "text")
 
 class AcervoMixin(HybridSearchMixin):
     """The acervo shortcuts and the subscription read; mixed into ``Memory``."""
@@ -55,3 +60,43 @@ class AcervoMixin(HybridSearchMixin):
             home=list(data.get("home") or []),
             consultable=list(data.get("consultable") or []),
         )
+
+    async def get_acervo_page(
+        self, doc_key: str, page_number: int, variant: str = "webp"
+    ) -> AcervoPage:
+        """Open ONE page of an acervo hit
+        (``GET /api/v1/acervo/pages/{doc_key}/{page_number}?variant=...``).
+
+        ``doc_key`` / ``page_number`` come from ``hit.provenance_detail`` (``doc_key``,
+        ``page_start``, ``page_prev``, ``page_next``). ``variant`` is ``webp`` (default),
+        ``thumb`` (both ``image/webp``) or ``text`` (``text/plain``).
+
+        Junior Tip [404 means "not for you OR not there"]: the server answers an
+        unsubscribed tenant, a bad parameter and a missing page with the SAME 404 (no
+        existence oracle), so an ``AnhurQueryError`` 404 here is never worth retrying.
+
+        Raises:
+            AnhurError: ``INVALID_PARAM`` (invalid_request) for an empty ``doc_key``,
+                ``page_number < 1`` or an unknown ``variant`` — no request is sent.
+        """
+        if not isinstance(doc_key, str) or not doc_key.strip():
+            raise AnhurError(
+                "INVALID_PARAM: 'doc_key' must not be empty",
+                kind=AnhurError.KIND_INVALID_REQUEST,
+            )
+        if isinstance(page_number, bool) or not isinstance(page_number, int) or page_number < 1:
+            raise AnhurError(
+                f"INVALID_PARAM: 'page_number' must be an integer >= 1 (pages are 1-based), "
+                f"got {page_number!r}",
+                kind=AnhurError.KIND_INVALID_REQUEST,
+            )
+        if variant not in ACERVO_PAGE_VARIANTS:
+            raise AnhurError(
+                f"INVALID_PARAM: 'variant' must be one of {list(ACERVO_PAGE_VARIANTS)}, "
+                f"got {variant!r}",
+                kind=AnhurError.KIND_INVALID_REQUEST,
+            )
+        # safe="": a "/" inside a URL doc_key must stay in ONE path segment (%2F).
+        path = f"/api/v1/acervo/pages/{quote(doc_key, safe='')}/{page_number}"
+        content, content_type = await self._connection.get_bytes(path, {"variant": variant})
+        return AcervoPage(content=content, content_type=content_type)

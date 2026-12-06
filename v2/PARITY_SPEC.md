@@ -478,3 +478,41 @@ route whether the option should be honoured or made uncompilable):
 `UploadStatus` (:965), `ListEntities` (:1008), `SearchEntities` (:1042),
 `EntityGraph` (:1110), `EntityTimeline` (:1136), `GetRecordEntities` (:1207),
 `GetSessionHistory` (:1240), `GetSessionClusters` (:1258).
+
+## L4 acervo pages (ADR-0049, unreleased — 2026-12-06)
+
+`provenance_detail` (type `AcervoProvenance`) of a hit read from the L4 acervo gains seven page
+fields. The server sends each with `omitempty`; pages are 1-based, so an absent key, `0`, `false`
+or `""` all mean "no page". Same wire names in the three SDKs.
+
+| Wire key | Go | Python | TypeScript | Meaning |
+|---|---|---|---|---|
+| `page_start` | `PageStart int` | `page_start: int = 0` | `page_start?: number` | first page of the hit |
+| `page_end` | `PageEnd int` | `page_end: int = 0` | `page_end?: number` | last page |
+| `has_page_image` | `HasPageImage bool` | `has_page_image: bool = False` | `has_page_image?: boolean` | the page can be opened |
+| `page_prev` | `PrevPage int` | `page_prev: int = 0` | `page_prev?: number` | previous page of the document |
+| `page_next` | `NextPage int` | `page_next: int = 0` | `page_next?: number` | next page of the document |
+| `document_title` | `DocumentTitle string` | `document_title: str = ""` | `document_title?: string` | publication title |
+| `document_filename` | `DocumentFilename string` | `document_filename: str = ""` | `document_filename?: string` | original file name |
+
+Page method: `GET /api/v1/acervo/pages/{doc_key}/{page_number}?variant=webp|thumb|text`
+(`webp` default). Returns the bytes and the server `Content-Type` (`image/webp` for `webp`/`thumb`,
+`text/plain; charset=utf-8` for `text`).
+
+| SDK | Signature | Result |
+|---|---|---|
+| Go | `(*Memory).GetAcervoPage(ctx, docKey string, pageNumber int, variant string)` (`""` = webp; constants `AcervoPageVariant{Webp,Thumb,Text}`) | `*AcervoPage{Content []byte, ContentType string}` |
+| Python | `await memory.get_acervo_page(doc_key, page_number, variant="webp")` | `AcervoPage(content: bytes, content_type: str)` |
+| TypeScript | `memory.getAcervoPage(docKey, pageNumber, variant = "webp")` | `AcervoPage { content: Uint8Array; contentType: string }` |
+
+Rules identical in the three: `doc_key` is path-escaped as ONE segment (`sha256:abc/def` ->
+`sha256:abc%2Fdef`; the colon stays); an empty `doc_key`, `page_number < 1` (or non-integer) or an
+unknown variant is refused locally with `INVALID_PARAM` (`invalid_request`, no request sent). HTTP
+errors follow `SDK_ERROR_CONTRACT.md`: 404 is `not_found` (the server answers "not subscribed",
+"bad parameter" and "no such page" with the SAME 404 — never retry), 401/403 is the auth error with
+the server code, 5xx/503 is retryable. Binary transport: Go reuses `handleResponse`; Python adds
+`HTTPConnection.get_bytes` (`raw_bytes` in `_request`); TypeScript adds `HttpClient.getBytes`.
+
+Scope selection (unchanged): `scope` is forwarded verbatim by all three SDKs and never validated
+against a closed list; `sessions`, `tenant_shared`, `client_shared`, `shared_all`, `public_library`
+and `library_all` all work through `search(..., scope)` plus the named wrappers.

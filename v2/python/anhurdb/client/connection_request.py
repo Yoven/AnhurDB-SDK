@@ -58,6 +58,7 @@ class RequestExecutionMixin:
         body: Any = None,
         params: Optional[QueryParams] = None,
         raw_text: bool = False,
+        raw_bytes: bool = False,
     ) -> Any:
         """Execute a single HTTP request and return parsed JSON.
 
@@ -72,6 +73,9 @@ class RequestExecutionMixin:
         Args:
             raw_text:  When True, a non-JSON 2xx body is returned as the decoded
                        string rather than wrapped in ``{"message": ...}``.
+            raw_bytes: When True, a 2xx answer is returned as the tuple
+                       ``(body_bytes, content_type)`` with no decoding at all (binary
+                       payloads such as an acervo page image). Errors map as usual.
 
         Raises:
             AnhurAuthRefusedError: On 401/403 (an ``AnhurAuthError`` carrying
@@ -178,6 +182,9 @@ class RequestExecutionMixin:
                         f"Request refused (HTTP {response.status}): {body_text[:500]}",
                         status_code=response.status,
                     )
+
+                if raw_bytes:
+                    return raw, response.headers.get("Content-Type", "")
 
                 if not body_text:
                     return {}

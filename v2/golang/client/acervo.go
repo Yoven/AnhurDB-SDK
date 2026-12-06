@@ -38,6 +38,21 @@ type AcervoProvenance struct {
 	DocKey string `json:"doc_key"`
 	// Tipo is the document class (lei, jurisprudencia, ...).
 	Tipo string `json:"tipo"`
+	// PageStart is the first page (1-based) of the source document this hit is on; 0 = no page
+	// (the key is absent on the wire: server omitempty, and pages are 1-based so 0 is never real).
+	PageStart int `json:"page_start,omitempty"`
+	// PageEnd is the last page of the hit; 0 = no page.
+	PageEnd int `json:"page_end,omitempty"`
+	// HasPageImage says the page can be opened with GetAcervoPage.
+	HasPageImage bool `json:"has_page_image,omitempty"`
+	// PrevPage is the neighbouring previous page of the same document; 0 = none.
+	PrevPage int `json:"page_prev,omitempty"`
+	// NextPage is the neighbouring next page of the same document; 0 = none.
+	NextPage int `json:"page_next,omitempty"`
+	// DocumentTitle is the title of the publication ("" = unknown).
+	DocumentTitle string `json:"document_title,omitempty"`
+	// DocumentFilename is the original file name ("" = unknown).
+	DocumentFilename string `json:"document_filename,omitempty"`
 }
 
 // AcervoLegMeta is the L4 leg's own report inside RetrievalMeta.Acervo.

@@ -41,6 +41,7 @@ from .record import (
     EntityModel,
     Record,
 )
+from .acervo_page import AcervoPage
 from .search import (
     AcervoLegMeta,
     AcervoProvenance,
@@ -67,6 +68,7 @@ __all__ = [
     "LegScoreSummary",
     "PathNode",
     "AcervoProvenance",
+    "AcervoPage",
     "AcervoLegMeta",
     "AcervoSubscription",
     "RelatedNode",

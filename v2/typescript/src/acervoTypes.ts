@@ -22,6 +22,38 @@ export interface AcervoProvenance {
   doc_key: string;
   /** The document class (lei, jurisprudencia, ...). */
   tipo: string;
+  /**
+   * ADR-0049 page fields. The server omits each one (omitempty) when the hit is not a page, and
+   * pages are 1-based, so an absent key (or 0 / false / "") means "no page". Open a page with
+   * {@link MemoryAcervoApi.getAcervoPage}.
+   */
+  /** First page (1-based) of the source document this hit is on. */
+  page_start?: number;
+  /** Last page of the hit. */
+  page_end?: number;
+  /** The page can be opened with `getAcervoPage`. */
+  has_page_image?: boolean;
+  /** Neighbouring previous page of the same document (absent / 0 = none). */
+  page_prev?: number;
+  /** Neighbouring next page of the same document (absent / 0 = none). */
+  page_next?: number;
+  /** Title of the publication. */
+  document_title?: string;
+  /** Original file name. */
+  document_filename?: string;
+}
+
+/** The page variants the server serves; `webp` is its default. */
+export type AcervoPageVariant = "webp" | "thumb" | "text";
+
+/**
+ * One page read from the acervo: a WebP image for `webp`/`thumb`, UTF-8 text for `text`.
+ */
+export interface AcervoPage {
+  /** The page bytes. */
+  content: Uint8Array;
+  /** The server's `Content-Type`, e.g. `"image/webp"` or `"text/plain; charset=utf-8"`. */
+  contentType: string;
 }
 
 /**

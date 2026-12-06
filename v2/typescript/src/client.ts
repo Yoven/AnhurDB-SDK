@@ -21,7 +21,8 @@ import { buildRequestHeaders } from "./clientHeaders.js";
 // paths each owned a private copy, one of them dropped the HTTP status and
 // turned every 404 into a "retryable transport failure".
 import { fetchOnce, parseJsonBody } from "./clientFetch.js";
-import { readCappedText } from "./clientResponse.js";
+import { MAX_RESPONSE_SIZE, readCappedText } from "./clientResponse.js";
+import { AnhurError } from "./errors.js";
 
 /** HTTP methods the client supports. */
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
@@ -105,6 +106,28 @@ export class HttpClient {
       params,
       rawText: true,
     });
+  }
+
+  /**
+   * Send a GET request and return the RAW response bytes plus the `Content-Type`, with no
+   * decoding (binary payloads such as an acervo page image). Same auth headers, redirect guard,
+   * timeout and typed-error mapping as {@link get}; the 100 MB cap applies to the bytes.
+   */
+  async getBytes(
+    path: string,
+    params?: QueryParams,
+  ): Promise<{ content: Uint8Array; contentType: string }> {
+    let url = `${this.baseUrl}${path}`;
+    if (params) {
+      const queryString = new URLSearchParams(params).toString();
+      if (queryString) url += `?${queryString}`;
+    }
+    const response = await fetchOnce(url, path, { method: "GET", headers: { ...this.headers } });
+    const content = new Uint8Array(await response.arrayBuffer());
+    if (content.byteLength > MAX_RESPONSE_SIZE) {
+      throw new AnhurError(`Response exceeds maximum size (${MAX_RESPONSE_SIZE / (1024 * 1024)} MB)`);
+    }
+    return { content, contentType: response.headers.get("Content-Type") ?? "" };
   }
 
   /**

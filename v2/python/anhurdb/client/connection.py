@@ -45,7 +45,7 @@ who already wrote it.
 """
 
 import aiohttp
-from typing import TYPE_CHECKING, Any, Dict, Optional, cast
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, cast
 
 from ..version import USER_AGENT
 from .connection_guards import (
@@ -187,6 +187,20 @@ class HTTPConnection(RequestExecutionMixin, MultipartUploadMixin):
             set and the body is not JSON."""
         return await self._request(
             "GET", path, params=params, raw_text=raw_text
+        )
+
+    async def get_bytes(
+        self,
+        path: str,
+        params: Optional[QueryParams] = None,
+    ) -> Tuple[bytes, str]:
+        """Send a GET and return ``(body_bytes, content_type)`` undecoded.
+
+        For binary answers (an acervo page image). Same auth, redirect guard, size cap and
+        status-to-exception mapping as ``get``."""
+        return cast(
+            Tuple[bytes, str],
+            await self._request("GET", path, params=params, raw_bytes=True),
         )
 
     async def post(
