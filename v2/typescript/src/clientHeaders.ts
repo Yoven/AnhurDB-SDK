@@ -64,9 +64,10 @@ const MAX_TENANT_ID_LENGTH = 133;
  * byte-for-byte).
  *
  * Junior Tip [reject, never repair]: the server's master-key path SANITIZES
- * `X-Tenant-ID` (strips every other character) and falls back to the `default`
- * tenant when nothing is left, so `"acme/prod"` would silently act on tenant
- * `acmeprod` — another store, no error anywhere. Refusing at construction is
+ * `X-Tenant-ID` (strips every other character), so `"acme/prod"` would silently
+ * act on tenant `acmeprod` — another store, no error anywhere. (Until 2026-12-12 a
+ * header that sanitized to nothing also fell back to the legacy `default` tenant;
+ * the server retired it and now answers 400 instead.) Refusing at construction is
  * the only point where the mistake is cheap.
  *
  * @throws {AnhurQueryError} `invalid_request` (400-classified, not retryable).

@@ -30,11 +30,11 @@ const maxTenantIDLength = 133
 // identical in Go, Python and TypeScript.
 //
 // Junior Tip [reject, never repair — why the SDK must not drop or strip]: the
-// server's master-key path SANITIZES the header (strips every other character)
-// and falls back to the "default" tenant when nothing is left. So "acme/prod"
-// would silently become tenant "acmeprod", and a header the SDK quietly dropped
-// (the old Go behaviour) would silently become "default". Either way the caller
-// reads or writes ANOTHER tenant's store with no error anywhere. Failing loudly
+// server's master-key path SANITIZES the header (strips every other character),
+// so "acme/prod" would silently become tenant "acmeprod" — ANOTHER tenant's store
+// with no error anywhere. (Until 2026-12-12 a header that sanitized to nothing,
+// or that the SDK quietly dropped, also fell back to the legacy "default" store;
+// the server retired that tenant and now answers 400 instead.) Failing loudly
 // here, before any request, is the only point where the mistake is cheap.
 // The error message is a pinned cross-SDK string (Python and TypeScript raise
 // it byte-for-byte).

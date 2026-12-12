@@ -60,9 +60,10 @@ def validate_tenant_id(tenant_id: str) -> None:
     byte-for-byte).
 
     Junior Tip [reject, never repair]: the server's master-key path SANITIZES
-    ``X-Tenant-ID`` (strips every other character) and falls back to the
-    ``default`` tenant when nothing is left, so ``"acme/prod"`` would silently act
-    on tenant ``acmeprod`` — another store, no error anywhere. Refusing here,
+    ``X-Tenant-ID`` (strips every other character), so ``"acme/prod"`` would
+    silently act on tenant ``acmeprod`` — another store, no error anywhere. (Until
+    2026-12-12 a header that sanitized to nothing also fell back to the legacy
+    ``default`` tenant; the server retired it and now answers 400 instead.) Refusing here,
     before any request, is the only point where the mistake is cheap.
 
     Raises:
