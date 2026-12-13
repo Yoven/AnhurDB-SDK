@@ -1,6 +1,6 @@
 # Contrato de erro dos SDKs (Go · Python · TypeScript)
 
-**Status:** implementado · **Data:** 2026-08-13 · **Revisado:** 2026-11-21 (SDKs 4.0.0 — sem ramos para servidor antigo) · **Origem:** benchmark LongMemEval
+**Status:** implementado · **Data:** 2026-08-13 · **Revisado:** 2026-11-21 (SDKs 4.0.0 — sem ramos para servidor antigo) · **Emenda:** 2026-12-13 (varredura S7: content_integrity, cancelamento, recusas locais) · **Origem:** benchmark LongMemEval
 abortado contra produção com erro de mensagem vazia e sem status
 
 ---
@@ -50,13 +50,17 @@ Um erro sem texto e sem status é indistinguível de um bug do próprio cliente.
 O mesmo caso HTTP é tratado de dois jeitos:
 
 ```python
-# connection.py:383 — GET
+# connection.py (agosto/2026, antes da correção) — GET
 raise AnhurError(f"Server error (HTTP {response.status}): {body_text[:500]}")     # sem status_code
 
-# connection.py:496 — POST
+# connection.py (agosto/2026, antes da correção) — POST
 raise AnhurError(f"Server error (HTTP {response.status}): ...",
                  status_code=response.status)                                      # com status_code
 ```
+
+(Emenda 2026-12-13: as linhas `connection.py:383/:496` citadas aqui não existem mais — o
+arquivo tem 276 linhas e o caminho de request mudou para `anhurdb/client/connection_request.py`;
+hoje o ramo 5xx único fica em `connection_request.py:174` e passa `status_code` nos dois verbos.)
 
 Os ramos 409, 415 e 429 do caminho GET têm o mesmo problema. Quem programa
 `if err.status_code == 409` acerta em POST e erra em GET.
@@ -99,17 +103,33 @@ com quem chama.
 
 ### Regra de `message`
 
-Nunca vazia. Quando a origem não fornece texto (o caso do `TimeoutError`), o SDK
-sintetiza a partir do `kind`:
+(Emenda 2026-12-13: a regra antiga pedia textos exatos — `request timed out after {N}s …`,
+`could not reach AnhurDB: {Class}` — que nenhum dos três SDKs seguia. Ela agora descreve o
+que os três DEVEM fazer; o desvio de cada um está listado logo abaixo.)
 
-```
-timeout    → "request timed out after {N}s (the server may still have processed it)"
-transport  → "could not reach AnhurDB: {ExceptionClassName}"
-unavailable→ "service temporarily unavailable — retry"
-```
+Nunca vazia. Quando a origem não fornece texto (o caso do `TimeoutError`), o SDK
+sintetiza a partir do `kind`. O que a mensagem **deve** dizer, por caso:
+
+| Caso | A mensagem deve conter | Pode conter |
+|---|---|---|
+| timeout (prazo do chamador ou timeout do cliente) | `timed out` **e** `(the server may still have processed it)` | a operação (`POST /api/v1/search`), a duração |
+| transport (não alcançou o servidor, conexão caiu no meio do corpo) | que o AnhurDB não foi alcançado (`could not reach AnhurDB` / `Failed to connect to AnhurDB`) | a operação, o nome da classe da exceção |
+| cancelamento pelo chamador (onde existir) | `request cancelled by the caller` — **nunca** `timed out` | a operação |
 
 O nome da classe da exceção é aceitável; **URL, host e porta não são** — a regra
-de segurança que já existe em `connection.py:516` continua valendo.
+de segurança continua valendo (Python: `connection_request.py:215`; Go: `newTransportError`
+em `client/transport_error.go`; TS: `clientFetch.ts`).
+
+Conformidade em 2026-12-13 (verificado no código):
+
+- **Go** — conforme: `<op>: request timed out (the server may still have processed it)`,
+  `<op>: could not reach AnhurDB`, `<op>: request cancelled by the caller`.
+- **Python** — conforme no request comum (`connection_request.py:211`, `:218`) e no upload
+  (`connection_multipart.py:158`, `:163`).
+- **TypeScript** — **não conforme** no timeout: `Failed to connect to AnhurDB: request timeout (30s)`
+  (`src/clientFetch.ts:73`, `src/clientKeyTransport.ts:73`) não diz que o servidor pode ter
+  processado, e "failed to connect" é falso para uma escrita que chegou ao servidor
+  (achado F18 da varredura S7; fora deste lote).
 
 ---
 
@@ -324,6 +344,65 @@ Content-Type — o middleware de auth responde `text/plain` com corpo JSON),
 Mensagem com código, idêntica nos três: `Authentication failed (HTTP <s>): <code>[: <detail>]`.
 Corpo sem código: a mensagem histórica de cada SDK, `code` vazio.
 
+## Emenda 2026-12-13 — integridade de conteúdo, cancelamento, recusas locais (varredura S7)
+
+### `content_integrity`: a única 5xx permanente (F01)
+
+O servidor responde HTTP **500** `{"error":"content_integrity","detail":"content failed integrity verification"}`
+(`server/handler/service_bridge.go` → `writeErrorCode`) quando os bytes guardados de um record
+falham a decifração autenticada (tag AES-GCM). A chave do código é **`error`**, não `code`.
+A autenticação GCM é determinística: os mesmos bytes falham do mesmo jeito em toda leitura, então
+repetir nunca resolve. **Exceção à regra "status ≥ 500 → retryable":**
+
+```
+retryable = false  se  status == 500 e body.error == "content_integrity"
+```
+
+| Go | Python | TypeScript | kind / retryable / status / code |
+|---|---|---|---|
+| `*APIError` com `Code == client.ContentIntegrityCode`; `errors.Is(err, client.ErrContentIntegrity)` | erro com `.code == "content_integrity"` (nome da classe: ver o código Python deste lote) | `AnhurContentIntegrityError extends AnhurError`, `.code === "content_integrity"` | server / **false** / 500 / `content_integrity` |
+
+Um 500 sem esse `error` continua `server` / retryable. Reconhecimento só pelo código, nunca pela frase.
+
+### Cancelamento pelo chamador não é timeout (F02)
+
+| SDK | Cancelamento pelo chamador | Prazo / timeout |
+|---|---|---|
+| Go | `ctx` cancelado (`context.Canceled`) → `*TransportError`, kind **transport**, **retryable=false**, mensagem `<op>: request cancelled by the caller`, `errors.Is(err, context.Canceled)` verdadeiro, **não** casa `ErrConnectionFail`. `WaitForUpload`/`WaitForExport` embrulham o erro do `ctx` igual | `context.DeadlineExceeded` / `http.Client.Timeout` → kind **timeout**, retryable=true |
+| Python | `asyncio.CancelledError` **propaga intacta** (não é `AnhurError`; nenhum `except` a engole ou embrulha) — é o mecanismo de cancelamento da linguagem | `asyncio.TimeoutError` → `AnhurConnectionError`, kind timeout, retryable |
+| TypeScript | **não há API de cancelamento** (nenhum `AbortSignal` nos métodos públicos; decisão do dono, fora deste lote). Descartar a Promise **não** aborta a requisição; o que limita cada chamada é `ANHUR_REQUEST_TIMEOUT_MS` (por processo) | timeout interno → `AnhurConnectionError`, kind timeout, retryable |
+
+Até 4.2.0 o Go classificava `context.Canceled` como `timeout` retryable ("request timed out"),
+mandando quem cancelou repetir a chamada que ele mesmo interrompeu.
+
+### Recusas locais de argumento e falhas de leitura do corpo (F03, F09)
+
+Toda recusa feita ANTES da requisição é o erro de validação de cada SDK — Go `*APIError`
+clientSide 400, Python `AnhurQueryError(status_code=400)`, TypeScript `AnhurQueryError` 400 —
+kind `invalid_request`, retryable=false, mensagem `INVALID_PARAM: <método>: ...` com o nome do
+método no estilo de cada linguagem. Isso inclui: sessão não aberta na escrita, texto/consulta
+vazios, id ≤ 0, `score` no update, score fora de 1..10, upload de chat sem sessão/episódio, uuid
+de sessão vazio, `as_of` junto de `since`/`until` na busca. Em Go `ErrEmptyAPIKey` é o mesmo valor
+e agora também um `*APIError` 400; as recusas de texto vazio continuam casando
+`errors.Is(err, ErrEmptyInput)`, e `*UnsupportedOptionError` expõe `Kind()`/`Retryable()`/`StatusCode()`.
+
+Uma falha ao ler o **corpo** depois que os cabeçalhos chegaram (conexão resetada, corpo parado até
+o prazo) é "sem resposta utilizável": o erro de transporte do contrato (kind `transport`, ou
+`timeout` quando foi o prazo), nunca uma exceção crua — Go `*TransportError`, TypeScript
+`AnhurConnectionError` (kind `timeout` para corpo parado, `transport` para reset). Em TypeScript um
+corpo acima de 100 MB é kind `server`.
+
+Nomes por SDK das recusas locais: Go `newValidationError` (`*APIError` clientSide 400); TypeScript
+`AnhurQueryError` 400 via o helper `invalidArgumentError` (`src/errors.ts`); Python `AnhurQueryError(400)`.
+Filtros temporais da busca com a recusa local de `as_of` + `since`/`until` (400): Go
+`WithAsOf`/`WithSince`/`WithUntil`; TypeScript `asOf`/`since`/`until` (strings); Python `as_of`/`since`/`until`.
+
+### Teste de contrato compartilhado
+
+`v2/scripts/parity/error_cases.json` é a tabela única: cada SDK alimenta cada caso (status,
+cabeçalhos, corpo) no seu caminho real resposta→erro e confere kind, retryable, status e code.
+Go: `client/error_contract_parity_test.go` (`TestSharedErrorContractFixture`).
+
 ## Testes que provam o contrato
 
 Um por SDK, tabela única, sem servidor:
@@ -342,6 +421,7 @@ Um por SDK, tabela única, sem servidor:
 11. 2xx fora do envelope nas oito rotas de listagem → `UnexpectedResponseError` com a mensagem idêntica; `"<chave>": null` → lista vazia (`envelope_only_test.go`, `test_envelope_rule.py`, `envelope_rule.test.ts`)
 12. `profile()` com 404 → erro `not_found`, nunca perfil vazio (`profile_tag_test.go`, `test_http_mock.py`, `http_error_status.test.ts`)
 13. Alinhamentos 2026-11-21: 404 com a mensagem compartilhada (e `errors.Is(err, ErrNotFound)` em Go), modo de upload desconhecido e argumentos vazios do delete-by-file como invalid_request sem request, excerto de 500 caracteres nas recusas L2 (`parity_nits_test.go`, `test_parity_nits.py` + `test_delete_file.py`, `parity_nits.test.ts` + `delete_file.test.ts`)
+14. Emenda 2026-12-13: a tabela compartilhada `v2/scripts/parity/error_cases.json` (inclui o 500 `content_integrity` → server / **não** retryable / code), o cancelamento pelo chamador (Go: transport, não retryable, `context.Canceled`), as recusas locais como invalid_request 400 e a leitura de corpo interrompida como erro de transporte (Go: `error_contract_parity_test.go`, `transport_cancel_test.go`, `local_refusal_test.go`, `body_read_failure_test.go`)
 
 O teste 8 é o que impede que "melhorar as mensagens de erro" vire vazamento de
 topologia. O servidor já retém esse corpo; o SDK não pode reintroduzi-lo por

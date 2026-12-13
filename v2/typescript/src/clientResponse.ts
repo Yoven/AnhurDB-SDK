@@ -11,12 +11,15 @@
  */
 
 import { AnhurError, AnhurQueryError } from "./types.js";
+import { AnhurContentIntegrityError } from "./errors.js";
 import { authErrorFromResponse } from "./authErrors.js";
 import { sessionRecordLimitFromResponse } from "./sessionLimit.js";
 import { scopeErrorFromResponse } from "./scopeErrors.js";
+import { readBodyText } from "./clientBody.js";
 
-/** Maximum response body size: 100 MB (memory-exhaustion protection). */
-export const MAX_RESPONSE_SIZE = 100 * 1024 * 1024;
+// The cap now lives beside the streaming reader that enforces it (clientBody.ts);
+// re-exported so existing imports of it from this module keep working.
+export { MAX_RESPONSE_SIZE } from "./clientBody.js";
 
 /**
  * How much of a FAILED response body is quoted inside the error message.
@@ -53,22 +56,39 @@ export async function readErrorBodyExcerpt(response: Response): Promise<string> 
 }
 
 /**
- * Read a SUCCESSFUL response's body and enforce {@link MAX_RESPONSE_SIZE}.
+ * Read a SUCCESSFUL response's body and enforce the 100 MB cap (in bytes,
+ * while streaming — see `clientBody.ts`).
  *
  * Junior Tip [why every verb must go through this, uploads included]: the cap
  * exists so a runaway/hostile response cannot exhaust the process heap. A cap
  * enforced on some verbs and not others is not a cap — it is a cap plus a hole,
  * and the hole was the multipart path, which is exactly the verb whose replies
  * are least predictable (server-side extraction summaries).
+ *
+ * @param timeoutMs - The request timeout, quoted if it fires mid-body.
+ * @throws {AnhurConnectionError} the body read failed (stall → `timeout`,
+ *   reset → `transport`); never a raw stream error (2026-12-13, S7 F09).
  */
-export async function readCappedText(response: Response): Promise<string> {
-  const bodyText = await response.text();
-  if (bodyText.length > MAX_RESPONSE_SIZE) {
-    throw new AnhurError(
-      `Response exceeds maximum size (${MAX_RESPONSE_SIZE / (1024 * 1024)} MB)`,
-    );
+export async function readCappedText(response: Response, timeoutMs: number): Promise<string> {
+  return readBodyText(response, { timeoutMs });
+}
+
+/**
+ * The server's `error` code when a failed body is a JSON object carrying one.
+ *
+ * Never throws: a non-JSON or truncated body simply has no code.
+ */
+function errorCodeOf(bodyText: string): string {
+  try {
+    const parsed: unknown = JSON.parse(bodyText);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const errorField = (parsed as { error?: unknown }).error;
+      return typeof errorField === "string" ? errorField : "";
+    }
+  } catch {
+    // Not JSON: no machine-readable code to branch on.
   }
-  return bodyText;
+  return "";
 }
 
 /**
@@ -119,6 +139,11 @@ export function typedErrorForResponse(
       `Resource not found (HTTP 404): ${requestPath}`,
       statusCode,
     );
+  }
+  // S7 F01 (2026-12-13): damaged stored content is a 500 that will fail the
+  // same way forever — typed, `code` exposed, NOT retryable (AnhurContentIntegrityError).
+  if (statusCode === 500 && errorCodeOf(bodyText) === AnhurContentIntegrityError.CODE) {
+    return new AnhurContentIntegrityError(requestPath);
   }
   // A full session (ADR-0033) is a typed, non-retryable refusal; any other
   // 409 keeps the generic shape below.

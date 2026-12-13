@@ -42,7 +42,7 @@ func (m *Memory) Get(ctx context.Context, recordID int64, opts ...ByIDOption) (m
 		return nil, ErrEmptyAPIKey
 	}
 	if recordID <= 0 {
-		return nil, fmt.Errorf("Get: recordID must be > 0")
+		return nil, newValidationError("INVALID_PARAM: Get: recordID must be > 0, got %d", recordID)
 	}
 	scope, scopeErr := resolveByIDScope("Get", opts)
 	if scopeErr != nil {
@@ -123,7 +123,7 @@ func (m *Memory) GetGrounding(ctx context.Context, recordID int64, maxDepth int,
 		return nil, ErrEmptyAPIKey
 	}
 	if recordID <= 0 {
-		return nil, fmt.Errorf("GetGrounding: recordID must be > 0")
+		return nil, newValidationError("INVALID_PARAM: GetGrounding: recordID must be > 0, got %d", recordID)
 	}
 	scope, scopeErr := resolveByIDScope("GetGrounding", opts)
 	if scopeErr != nil {

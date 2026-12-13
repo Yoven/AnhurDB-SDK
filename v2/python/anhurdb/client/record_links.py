@@ -17,7 +17,7 @@ method.
 from typing import Any, Dict, List
 
 from .connection import HTTPConnection
-from .exceptions import AnhurError
+from .local_refusals import invalid_argument
 
 
 class RecordLinkMixin:
@@ -60,7 +60,7 @@ class RecordLinkMixin:
         if not ids:
             return {}
         if consolidate_id <= 0:
-            raise AnhurError("link_consolidated: consolidate_id must be > 0")
+            raise invalid_argument("link_consolidated", "consolidate_id must be > 0")
         return await self._connection.patch(
             "/api/v1/records/consolidate-ids",
             {"ids": ids, "consolidate_id": consolidate_id},
@@ -83,7 +83,7 @@ class RecordLinkMixin:
         Returns:
             Confirmation dict (empty when ``main_ids`` is empty — no-op)."""
         if record_id <= 0:
-            raise AnhurError("append_main_ids: record_id must be > 0")
+            raise invalid_argument("append_main_ids", "record_id must be > 0")
         if not main_ids:
             return {}
         payload = {"ids": [record_id], "main_ids_to_append": main_ids}
@@ -109,7 +109,7 @@ class RecordLinkMixin:
         Returns:
             Confirmation dict (empty when ``related_ids`` is empty — no-op)."""
         if record_id <= 0:
-            raise AnhurError("append_related_ids: record_id must be > 0")
+            raise invalid_argument("append_related_ids", "record_id must be > 0")
         if not related_ids:
             return {}
         payload = {"ids": [record_id], "related_ids_to_append": related_ids}

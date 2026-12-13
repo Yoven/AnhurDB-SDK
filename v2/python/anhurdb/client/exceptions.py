@@ -36,6 +36,13 @@ class AnhurError(Exception):
         {KIND_RATE_LIMITED, KIND_UNAVAILABLE, KIND_TIMEOUT, KIND_TRANSPORT, KIND_SERVER}
     )
 
+    #: The server's machine code (``body.error``) when a typed subclass decoded
+    #: one; ``None`` otherwise. Junior Tip [class attribute, not set in
+    #: ``__init__``, 2026-12-13]: subclasses assign ``self.code`` AFTER calling
+    #: this constructor; a base-class assignment here would be harmless today but
+    #: would silently erase the code of any subclass that ever assigned first.
+    code: Optional[str] = None
+
     def __init__(
         self,
         message: str = "",
@@ -96,6 +103,18 @@ class AnhurQueryError(AnhurError):
     pass
 
 
+class AnhurInvalidArgumentError(AnhurQueryError, ValueError):
+    """A local argument refusal: raised BEFORE any request leaves the process.
+
+    Junior Tip [why it is also a ValueError, 2026-12-13 — S7 F03]: these refusals
+    were ``ValueError`` up to 4.2.0. Moving them to the contract's 400 query error
+    must not break a caller who wrote ``except ValueError``; inheriting both keeps
+    ``except ValueError``, ``except AnhurQueryError`` and ``except AnhurError``
+    all working, with kind ``invalid_request`` and ``retryable=False``.
+    """
+    pass
+
+
 class AnhurConnectionError(AnhurError):
     """Raised when the client cannot reach the AnhurDB server."""
     pass
@@ -133,6 +152,8 @@ class AnhurSessionRecordLimitError(AnhurQueryError):
     merge two conversations. Subclassing ``AnhurQueryError`` keeps every
     existing ``except AnhurQueryError`` / ``status_code == 409`` branch working.
     """
+
+    code: str  # narrowed from AnhurError.code: this subclass always sets a string
 
     CODE = "session_record_limit"
 
@@ -215,6 +236,30 @@ class AnhurLibraryDeletePartialError(AnhurError):
         super().__init__(message, status_code=500, kind=AnhurError.KIND_SERVER)
         self.legs = list(legs or [])
         self.server_message = server_message
+
+
+class AnhurContentIntegrityError(AnhurError):
+    """A record's stored body failed the server's integrity check: HTTP 500 with
+    ``{"error": "content_integrity"}`` (``code == "content_integrity"``).
+
+    Kind ``server`` like any 500, but ``retryable`` is always False: the stored
+    bytes are what they are, so the same read fails the same way every time.
+    Parity: Go and TypeScript expose the same code (SDK_ERROR_CONTRACT.md,
+    2026-12-13 amendment).
+    """
+
+    code: str  # narrowed from AnhurError.code: this subclass always sets a string
+
+    CODE = "content_integrity"
+
+    def __init__(self, path: str):
+        super().__init__(
+            f"Content failed integrity verification (HTTP 500): {path}",
+            status_code=500,
+            kind=AnhurError.KIND_SERVER,
+        )
+        self.code = self.CODE
+        self.retryable = False
 
 
 class AnhurUnexpectedResponseError(AnhurError):

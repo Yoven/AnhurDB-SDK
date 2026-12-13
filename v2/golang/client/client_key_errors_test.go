@@ -104,9 +104,13 @@ func TestClientAPI_EmptyKeyAndCancelledContext(t *testing.T) {
 	cancelledContext, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, cancelledError := newTestClientAPI(fake).ListTenants(cancelledContext)
+	// Amended 2026-12-13 (F02): this assertion encoded the bug — a caller
+	// cancellation was classified as a retryable timeout. The contract now says
+	// kind transport, not retryable, errors.Is(err, context.Canceled) true.
 	var transportError *TransportError
-	if !errors.As(cancelledError, &transportError) || transportError.Kind() != KindTimeout {
-		t.Errorf("cancelled context: want timeout *TransportError, got %v", cancelledError)
+	if !errors.As(cancelledError, &transportError) || transportError.Kind() != KindTransport ||
+		transportError.Retryable() || !errors.Is(cancelledError, context.Canceled) {
+		t.Errorf("cancelled context: want non-retryable transport *TransportError, got %v", cancelledError)
 	}
 }
 

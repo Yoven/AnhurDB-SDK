@@ -24,6 +24,7 @@
  */
 
 import { AnhurError } from "./types.js";
+import { invalidArgumentError } from "./errors.js";
 import type { SearchMode, SearchOptions, SearchScope } from "./searchTypes.js";
 import type { RetrievalMeta } from "./searchResults.js";
 import {
@@ -88,10 +89,9 @@ export function validateSearchMode(requestedMode: string): SearchMode | "" {
  * Python echo the raw value for the same reason.
  */
 function unsupportedSearchModeError(offendingValue: unknown): AnhurError {
-  return new AnhurError(
+  // S7 F03: HTTP 400 like Go's clientSide *APIError (it had no status before).
+  return invalidArgumentError(
     `INVALID_PARAM: 'mode' "${String(offendingValue)}" is not supported; use "fast", "balanced" or "semantic"`,
-    undefined,
-    "invalid_request",
   );
 }
 
@@ -150,11 +150,7 @@ export function normalizeSearchMode(requestedMode: unknown): string {
  */
 export function validateSemanticTimeoutMs(requestedSemanticTimeoutMs: number): number {
   if (!Number.isInteger(requestedSemanticTimeoutMs) || requestedSemanticTimeoutMs < 0) {
-    throw new AnhurError(
-      "INVALID_PARAM: 'semantic_timeout_ms' must be an integer >= 0",
-      undefined,
-      "invalid_request",
-    );
+    throw invalidArgumentError("INVALID_PARAM: 'semantic_timeout_ms' must be an integer >= 0");
   }
   return requestedSemanticTimeoutMs;
 }

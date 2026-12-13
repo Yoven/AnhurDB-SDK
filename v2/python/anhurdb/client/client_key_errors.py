@@ -46,6 +46,8 @@ class AnhurClientAPIError(AnhurError):
     ``tenant_limit`` are caps — the same call is refused until an operator
     raises the cap — so ``retryable`` is False for them."""
 
+    code: str  # narrowed from AnhurError.code: this subclass always sets a string
+
     def __init__(
         self,
         status_code: int,
@@ -121,6 +123,8 @@ class AnhurClientAPIResponseError(AnhurError):
 
     ``key_id`` names the minted token when one exists: it stays valid until it
     expires, so a careful caller revokes it with ``revoke_impersonation``."""
+
+    code: str  # narrowed from AnhurError.code: this subclass always sets a string
 
     def __init__(self, method: str, path: str, code: str, reason: str, key_id: str = ""):
         super().__init__(

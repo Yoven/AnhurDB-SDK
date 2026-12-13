@@ -2,6 +2,9 @@
 
 Official async Python client for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
+**Async only.** Every method is a coroutine (aiohttp). There is no synchronous
+client; from synchronous code, wrap the call in `asyncio.run(...)`.
+
 > **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 ## Features
@@ -29,8 +32,9 @@ pip install \
 ```
 
 > The pin above matches `anhurdb.__version__` in this tree (`4.2.0`). Go and
-> TypeScript ship the same number. `v2/python/v4.0.0` (2026-11-21) is the
-> previous release.
+> TypeScript ship the same number. `v2/python/v4.1.0` (2026-11-22) is the
+> previous release. Changes on `main` after 4.2.0 are listed under
+> "Unreleased" in [CHANGELOG.md](CHANGELOG.md).
 >
 > **4.0.0 is a breaking release (legacy removal).** `AnhurClient`,
 > `search_with_ast`, `mark_consolidated`, `link_to_consolidated`,
@@ -96,8 +100,9 @@ async with Memory(api_key="anhur_xxx") as client:
     # Entity knowledge graph
     entity = await client.upsert_entity("Google", entity_type="organization")
     # depth omitted = the SERVER's default of 1. Pass depth=2 to widen it.
-    graph = await client.get_entity_graph(entity.id)
-    timeline = await client.entity_timeline(entity.id)
+    if entity.id is not None:  # Optional on the model: guard before using it
+        graph = await client.get_entity_graph(entity.id)
+        timeline = await client.entity_timeline(entity.id)
 
     # Batch operations
     contents = await client.batch_read_content([1, 2, 3])
@@ -127,8 +132,13 @@ Memory(
 )
 ```
 
-`timeout` is the whole wall clock a call gets — uploads included — because this
-SDK performs **no client-side retry**. It is a constructor parameter and
+`timeout` is the whole wall clock a call gets — uploads included, and the
+`from_client_key` mint and its refresh too — because this SDK performs **no
+client-side retry**. A timeout raises `AnhurConnectionError` with
+`kind == "timeout"` (retryable; on a write the server may still have committed
+it). **Cancellation:** cancelling the task that awaits a call (`task.cancel()`,
+`asyncio.wait_for`, a `TaskGroup`) raises `asyncio.CancelledError` untouched —
+the SDK never catches or rewraps it as a timeout. It is a constructor parameter and
 deliberately not an environment variable: the right budget belongs to the
 caller (a chat turn can wait 5 s; a 200 MB upload cannot), not to the machine.
 
@@ -262,9 +272,12 @@ method takes a keyword-only `scope=`: `get`, `read_content`, `get_context`,
 from anhurdb import sessions_all, tenant_shared_scope_for_hit
 
 hits = await mem.search("refund policy", sessions_all(), scope="tenant_shared")
-hit = hits[0].record
-# one tenant_shared search reads BOTH library stores: pick the store per hit
-body = await mem.read_content(hit.id, scope=tenant_shared_scope_for_hit(hit.uuid))
+for result in hits[:1]:  # no hit: nothing to read
+    hit = result.record
+    if hit.id is None:     # Optional on the model: guard before using it
+        continue
+    # one tenant_shared search reads BOTH library stores: pick the store per hit
+    body = await mem.read_content(hit.id, scope=tenant_shared_scope_for_hit(hit.uuid))
 ```
 
 `shared_all` (or any unknown value) is refused locally (`AnhurQueryError`,
@@ -292,7 +305,7 @@ tombstone. There is no `raft_index` (removed in 4.0.0 — the server never sends
 | `open_session()` | Local generate + register (new_session + create_session) |
 | `new_session()` | Local id only — does **not** register |
 | `list_sessions()` | All sessions with stats, paged to exhaustion → `list[SessionStats]` |
-| `get_session_history(uuid, limit, offset)` | Paginated session history |
+| `get_session_history(uuid, limit=None, offset=None)` | Session history; unset `limit` = the WHOLE session (REST sends no total). Returns `{records, count}` |
 | `get_session_clusters(uuid)` | Thematic clusters |
 
 ### Properties
@@ -483,7 +496,7 @@ Public `Memory` methods that the tables above do not list (signatures read from 
 | `get_grounding(record_id, max_depth=3, *, scope=None)` | Provenance ("grounding") subgraph of a record |
 | `list_chat(session_uuid, *, consolidated=None, status=None)` | Records of one session, metadata only |
 | `list_entities(limit=200, offset=0)` | Paginated walk of all entities of the tenant, `id` ascending |
-| `manifest_global(limit=50, offset=0, query=None, *, as_of=, since=, until=)` | Cross-session overview ranked by importance |
+| `manifest_global(limit=None, offset=0, query=None, *, as_of=, since=, until=)` (unset `limit` = server default, 100) | Cross-session overview ranked by importance |
 | `manifest_session(session_uuid, query=None, *, limit=500, offset=0, as_of=, since=, until=)` | Manifest of one session |
 | `count_by_type()` | Record counts per cognitive type |
 | `list_types()` | Canonical record types (local, no network call) |
@@ -506,15 +519,31 @@ from anhurdb import AnhurError, AnhurAuthError, AnhurQueryError, AnhurConnection
 try:
     session_id = await mem.create_session()
     await mem.add("something", mode="ingest", session_id=session_id)
-except ValueError as e:
-    print(f"Client contract: {e}")  # e.g. missing create_session
 except AnhurAuthError:
     print("Invalid API key")
-except AnhurConnectionError:
-    print("Server unreachable")
+except AnhurConnectionError as e:
+    print(f"No answer ({e.kind}): {e}")  # kind "timeout" or "transport"
 except AnhurQueryError as e:
-    print(f"Bad request: {e}")
+    # status_code 400 with nothing sent = refused locally (missing session,
+    # empty text, no `async with`, ...); any other status = the server said no.
+    print(f"Bad request (HTTP {e.status_code}): {e}")
+except AnhurError as e:
+    # Everything else the SDK raises (5xx, 429, typed 5xx such as
+    # content_integrity). Decide on e.retryable, never on the message.
+    print(f"AnhurDB error kind={e.kind} retryable={e.retryable}: {e}")
 ```
+
+Every argument the SDK refuses **before** sending anything raises
+`AnhurInvalidArgumentError` (a subclass of both `AnhurQueryError` and
+`ValueError`) with `status_code == 400`, `kind == "invalid_request"`,
+`retryable == False` and an `INVALID_PARAM: <method>: ...` message — the same
+error Go and TypeScript raise. (Until the Unreleased batch some of these were
+`ValueError`, a status-less `AnhurError`, or — for a call made without
+`async with` — a retryable `AnhurConnectionError`.)
+
+A 500 with `{"error": "content_integrity"}` raises `AnhurContentIntegrityError`:
+`code == "content_integrity"`, kind `server`, **`retryable == False`** — the
+stored body failed its integrity check, and reading it again fails the same way.
 
 Every 401/403 raises `AnhurAuthRefusedError` — a subclass of `AnhurAuthError`,
 so `except AnhurAuthError` keeps working — with `status_code`, `code` (the
@@ -604,6 +633,8 @@ defaults apply exactly as before they existed.
 | `mode` | `"fast"` \| `"balanced"` \| `"semantic"` | Retrieval budget. `None` (default) = the server's default, `balanced`. An unknown value is refused by the SDK **before** the request — the server normalises unknown modes to `balanced` on purpose, so it can never report your typo back to you |
 | `semantic_timeout_ms` | `int >= 0` | Caps the Embed+HNSW wait. `None`/`0` = the server default (700 ms). Negative is refused |
 | `debug_signals` | `bool` | Attaches the per-hit `SearchHitSignals` block (13 fields) and, on `search_with_retrieval()`, the `leg_scores` array |
+| `as_of` / `since` / `until` | RFC3339 UTC strings | Bi-temporal window over the store legs (body keys of the same names). `as_of` with `since`/`until` is refused locally (400) |
+| `acervo_as_of` | `"YYYY-MM-DD"` | The L4 acervo rule day; only with `public_library` / `library_all` (ADR-0049 §9) |
 
 ```python
 response = await mem.search_with_retrieval(
@@ -613,9 +644,11 @@ response = await mem.search_with_retrieval(
     semantic_timeout_ms=1500,
     debug_signals=True,
 )
-print(response.retrieval.mode)          # what the server actually ran
+if response.retrieval is not None:      # None when the server sent no block
+    print(response.retrieval.mode)      # what the server actually ran
 print(response.leg_scores)              # per-leg score distributions
-print(response.results[0].signals.hnsw_rank)
+if response.results and response.results[0].signals is not None:
+    print(response.results[0].signals.hnsw_rank)
 ```
 
 ### `mode="semantic"` against an older server

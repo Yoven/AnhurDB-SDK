@@ -25,7 +25,7 @@ server already sends.
 import warnings
 from typing import Any, Optional
 
-from .exceptions import AnhurError
+from .exceptions import AnhurError, AnhurQueryError
 from .search_mode_messages import (
     WARN_DEBUG_SIGNALS_IGNORED,
     WARN_MODE_SHARED_ALL_UNCONFIRMABLE,
@@ -60,7 +60,7 @@ _SCOPE_SHARED_ALL = "shared_all"
 _MULTI_LEG_SCOPES = frozenset({_SCOPE_SHARED_ALL, "public_library", "library_all"})
 
 
-def _unsupported_mode_error(offending_value: object) -> AnhurError:
+def _unsupported_mode_error(offending_value: object) -> AnhurQueryError:
     """Build the ONE cross-SDK message for a mode the SDK refuses.
 
     Junior Tip [why this string is byte-identical in Go, TypeScript and Python]:
@@ -78,14 +78,16 @@ def _unsupported_mode_error(offending_value: object) -> AnhurError:
             form they never wrote.
 
     Returns:
-        The ``AnhurError`` to raise. Building instead of raising keeps the
-        message in ONE place while both call sites stay a plain ``raise``.
+        The ``AnhurQueryError`` to raise (400, nothing sent — S7 F03,
+        2026-12-13; it was a status-less ``AnhurError``). Building instead of
+        raising keeps the message in ONE place while both call sites stay a
+        plain ``raise``.
     """
-    return AnhurError(
+    return AnhurQueryError(
         f'INVALID_PARAM: \'mode\' "{offending_value}" is not supported; '
         f'use "{SEARCH_MODE_FAST}", "{SEARCH_MODE_BALANCED}" '
         f'or "{SEARCH_MODE_SEMANTIC}"',
-        kind=AnhurError.KIND_INVALID_REQUEST,
+        status_code=400,
     )
 
 
@@ -105,7 +107,7 @@ def validate_search_mode(mode: Optional[str]) -> str:
     caller's intent, so it is the only layer that can refuse the typo.
 
     Raises:
-        AnhurError: ``INVALID_PARAM: ...`` when ``mode`` is not one of the three.
+        AnhurQueryError: 400 ``INVALID_PARAM: ...`` when ``mode`` is not one of the three.
     """
     if mode is None:
         return ""
@@ -128,19 +130,19 @@ def validate_semantic_timeout_ms(semantic_timeout_ms: Optional[int]) -> int:
     silently clamp it, so the SDK refuses it instead.
 
     Raises:
-        AnhurError: ``INVALID_PARAM: ...`` when the value is negative or not an int.
+        AnhurQueryError: 400 ``INVALID_PARAM: ...`` when the value is negative or not an int.
     """
     if semantic_timeout_ms is None:
         return 0
     if isinstance(semantic_timeout_ms, bool) or not isinstance(semantic_timeout_ms, int):
-        raise AnhurError(
+        raise AnhurQueryError(
             "INVALID_PARAM: 'semantic_timeout_ms' must be an integer >= 0",
-            kind=AnhurError.KIND_INVALID_REQUEST,
+            status_code=400,
         )
     if semantic_timeout_ms < 0:
-        raise AnhurError(
+        raise AnhurQueryError(
             "INVALID_PARAM: 'semantic_timeout_ms' must be an integer >= 0",
-            kind=AnhurError.KIND_INVALID_REQUEST,
+            status_code=400,
         )
     return semantic_timeout_ms
 

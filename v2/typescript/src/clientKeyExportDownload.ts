@@ -17,6 +17,7 @@ import { open, stat } from "node:fs/promises";
 import { AnhurConnectionError } from "./errors.js";
 import { AnhurClientAPIError, parseRetryAfter, unexpectedResponse } from "./clientKeyErrors.js";
 import { USER_AGENT } from "./version.js";
+import { readErrorBodyExcerpt } from "./clientResponse.js";
 
 const ERROR_BODY_LIMIT = 64 * 1024;
 
@@ -94,7 +95,8 @@ export async function downloadAttempt(input: AttemptInput): Promise<AttemptOutco
       if (offset > 0 && range !== null && range.total === offset) return { finalSize: offset, resumedFrom: offset };
       if (offset > 0) return "restart";
     }
-    const text = (await response.text()).slice(0, ERROR_BODY_LIMIT);
+    // Never throws (S7 F09): a body that breaks mid-read must not hide the status.
+    const text = (await readErrorBodyExcerpt(response)).slice(0, ERROR_BODY_LIMIT);
     throw AnhurClientAPIError.fromBody(
       response.status, "GET", path, text, parseRetryAfter(response.headers.get("Retry-After")),
     );

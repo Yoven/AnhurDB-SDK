@@ -19,6 +19,7 @@ import type {
   MemoryRecord,
   MemoryType,
 } from "./types.js";
+import { invalidArgumentError } from "./errors.js";
 
 /** Listing surface of `Memory`. Holds no state: it borrows the transport. */
 export abstract class MemoryManifestApi extends MemoryLookupApi {
@@ -94,7 +95,7 @@ export abstract class MemoryManifestApi extends MemoryLookupApi {
     sessionUuid: string,
     options?: ManifestSessionOptions): Promise<ManifestResult> {
     if (!sessionUuid) {
-      throw new Error("manifestSession: sessionUuid is required");
+      throw invalidArgumentError("manifestSession: sessionUuid is required");
     }
     const params = this.buildManifestParams(options);
     const data = await this.searchTransport.get<unknown>(
@@ -122,7 +123,7 @@ export abstract class MemoryManifestApi extends MemoryLookupApi {
     sessionUuid: string,
     options?: ListChatOptions): Promise<ListChatResult> {
     if (!sessionUuid) {
-      throw new Error("listChat: sessionUuid is required");
+      throw invalidArgumentError("listChat: sessionUuid is required");
     }
     const params: Record<string, string> = {};
     if (options?.consolidated !== undefined) {

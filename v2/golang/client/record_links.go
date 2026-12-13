@@ -6,7 +6,6 @@ package client
 
 import (
 	"context"
-	"fmt"
 )
 
 // AppendMainIDs appends parent record IDs to the main_ids array of a single
@@ -18,7 +17,7 @@ func (m *Memory) AppendMainIDs(ctx context.Context, recordID int64, mainIDs []in
 		return ErrEmptyAPIKey
 	}
 	if recordID <= 0 {
-		return fmt.Errorf("AppendMainIDs: recordID must be > 0")
+		return newValidationError("INVALID_PARAM: AppendMainIDs: recordID must be > 0, got %d", recordID)
 	}
 	if len(mainIDs) == 0 {
 		return nil // nothing to append, server would no-op too
@@ -62,7 +61,7 @@ func (m *Memory) AppendRelatedIDs(ctx context.Context, recordID int64, relatedID
 		return ErrEmptyAPIKey
 	}
 	if recordID <= 0 {
-		return fmt.Errorf("AppendRelatedIDs: recordID must be > 0")
+		return newValidationError("INVALID_PARAM: AppendRelatedIDs: recordID must be > 0, got %d", recordID)
 	}
 	if len(relatedIDs) == 0 {
 		return nil // nothing to append, server would no-op too
@@ -86,7 +85,7 @@ func (m *Memory) LinkConsolidated(ctx context.Context, ids []int64, consolidateI
 		return nil
 	}
 	if consolidateID <= 0 {
-		return fmt.Errorf("LinkConsolidated: consolidateID must be > 0")
+		return newValidationError("INVALID_PARAM: LinkConsolidated: consolidateID must be > 0, got %d", consolidateID)
 	}
 	payload := map[string]interface{}{
 		"ids":            ids,

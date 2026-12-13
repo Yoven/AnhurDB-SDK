@@ -12,6 +12,7 @@
 import { MemorySessionsApi } from "./sessionsApi.js";
 import { ingestText, pinsRecordsPath, writeRecord } from "./writePath.js";
 import type { AddOptions, AddResult, CreateOptions, MemoryType } from "./types.js";
+import { invalidArgumentError } from "./errors.js";
 
 /** Write surface of `Memory`. Reads the identity; never rotates the session. */
 export abstract class MemoryWriteApi extends MemorySessionsApi {
@@ -46,7 +47,7 @@ export abstract class MemoryWriteApi extends MemorySessionsApi {
    */
   async add(text: string, options?: AddOptions): Promise<AddResult> {
     if (!text) {
-      throw new Error("text cannot be empty");
+      throw invalidArgumentError("text cannot be empty");
     }
     await this.memoryIdentity.ready;
 
@@ -93,11 +94,11 @@ export abstract class MemoryWriteApi extends MemorySessionsApi {
     text: string,
     options?: CreateOptions): Promise<AddResult> {
     if (!sessionUuid.trim()) {
-      throw new Error("create: sessionUuid is required — create a session " +
+      throw invalidArgumentError("create: sessionUuid is required — create a session " +
         "first (POST /api/v1/sessions)");
     }
     if (!text) {
-      throw new Error("text cannot be empty");
+      throw invalidArgumentError("text cannot be empty");
     }
     await this.memoryIdentity.ready;
 
@@ -123,17 +124,17 @@ export abstract class MemoryWriteApi extends MemorySessionsApi {
    * with every default (episodic, score 5, status "saved"). Session must be
    * registered via `createSession` first on session-first servers.
    *
-   * Junior Tip [await the tag before writing]: on the auto-derived path the
-   * tag reads the placeholder "mem-init" until the async SHA-256 resolves.
-   * Writing before that would persist the placeholder in metadata and the
-   * record would fall out of container-scoped search/profile.
+   * Junior Tip [await the tag before writing]: until 2026-12-13 the
+   * auto-derived tag read the placeholder "mem-init" until an async SHA-256
+   * resolved, and a write before that persisted the placeholder. The tag is
+   * now synchronous; the `await ready` stays as a no-cost guard.
    *
    * @param text        - Record text (stored in summary + content).
    * @param sessionUuid - Session UUID to place the record under (required).
    */
   async createInSession(text: string, sessionUuid: string): Promise<AddResult> {
     if (!sessionUuid) {
-      throw new Error("createInSession: sessionUuid is required");
+      throw invalidArgumentError("createInSession: sessionUuid is required");
     }
     await this.memoryIdentity.ready;
     return writeRecord(this.searchTransport, {

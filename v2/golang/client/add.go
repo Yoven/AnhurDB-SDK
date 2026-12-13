@@ -76,7 +76,7 @@ func (m *Memory) Add(ctx context.Context, text string, opts ...AddOption) (*AddR
 		return nil, ErrEmptyAPIKey
 	}
 	if text == "" {
-		return nil, ErrEmptyInput
+		return nil, newEmptyInputError("Add", "text")
 	}
 
 	cfg := &addConfig{}
@@ -119,12 +119,17 @@ func (m *Memory) resolveWriteSessionID(cfg *addConfig) (string, error) {
 			return explicitSessionID, nil
 		}
 	}
-	if !m.sessionRegistered || m.sessionUUID == "" {
-		return "", fmt.Errorf(
-			"session_id is required — create a session first (POST /api/v1/sessions)",
+	// Junior Tip [one locked read, F04 2026-12-13]: id and flag are read
+	// together under the session lock, so a concurrent NewSession can never pair
+	// a fresh unregistered id with the old "registered" flag.
+	registeredSessionID, registered := m.currentSession()
+	if !registered || registeredSessionID == "" {
+		// F03: the contract's local refusal (400, invalid_request, not retryable).
+		return "", newValidationError(
+			"INVALID_PARAM: Add: session_id is required — create a session first (POST /api/v1/sessions)",
 		)
 	}
-	return m.sessionUUID, nil
+	return registeredSessionID, nil
 }
 
 // ingest writes raw text via POST /api/v1/ingest (one episodic + async

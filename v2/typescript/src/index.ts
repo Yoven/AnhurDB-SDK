@@ -140,6 +140,8 @@ export {
 // Typed per-session record cap refusal (ADR-0033). Exported from errors.ts
 // directly so the oversized types.ts does not grow.
 export { AnhurSessionRecordLimitError, AnhurUnexpectedResponseError } from "./errors.js";
+// A 500 `content_integrity`: typed, `code` exposed, NOT retryable (S7 F01, 2026-12-13).
+export { AnhurContentIntegrityError } from "./errors.js";
 // L2 tenant library (ADR-0029): by-id scope and its typed refusals. Exported
 // from their own modules so the oversized types.ts does not grow.
 export {

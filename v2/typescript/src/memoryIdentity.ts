@@ -16,35 +16,27 @@
  * in?" answerable by reading one file.
  */
 
+import { createHash, randomBytes } from "node:crypto";
+
 /**
- * Derive a short, stable hex tag from a string using the Web Crypto
- * SubtleCrypto API (available in Node 18+ and all modern runtimes).
- *
- * Falls back to a simple DJB2 hash when SubtleCrypto is unavailable
- * (e.g. some edge runtimes without `globalThis.crypto`). That fallback is a
- * RUNTIME capability check, not a server-version one.
+ * `mem-` + the first 12 hex digits of SHA-256(apiKey), computed with
+ * `node:crypto` — byte-for-byte the tag Go and Python derive:
  *
  *   Python: hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12]
  *   Go:     hex.EncodeToString(sha256.Sum256([]byte(apiKey)))[:12]
+ *
+ * Junior Tip [why `node:crypto` and no fallback, 2026-12-13, S7 F10]: this used
+ * the global WebCrypto (`crypto.subtle`) and, when it was missing, fell back
+ * SILENTLY to a DJB2 hash. On Node 18 the global `crypto` is not there without
+ * a flag, so the same API key produced a different container tag in TS than in
+ * Go/Python: one user's memories split across two containers with no error.
+ * `node:crypto` `createHash` exists on every supported Node (18+), Deno, Bun and
+ * edge runtimes with Node compatibility, and it is synchronous, so the tag is
+ * known at construction. A runtime without `node:crypto` now fails to LOAD the
+ * SDK — loudly — instead of writing under the wrong tag.
  */
-async function deriveTag(input: string): Promise<string> {
-  try {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(input);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hex = hashArray
-      .map((byteValue) => byteValue.toString(16).padStart(2, "0"))
-      .join("");
-    return hex.slice(0, 12);
-  } catch {
-    // DJB2 for runtimes without SubtleCrypto.
-    let hash = 5381;
-    for (let charIndex = 0; charIndex < input.length; charIndex++) {
-      hash = ((hash << 5) + hash + input.charCodeAt(charIndex)) >>> 0;
-    }
-    return hash.toString(16).padStart(8, "0").slice(0, 12);
-  }
+function deriveTag(input: string): string {
+  return createHash("sha256").update(input, "utf8").digest("hex").slice(0, 12);
 }
 
 /** Format a Date as `YYYYMMDD-HHMMSS` in UTC. */
@@ -65,14 +57,12 @@ function utcTimestamp(moment: Date = new Date()): string {
  * wall-clock second, so a 3-byte crypto-random suffix disambiguates them. The
  * 6-hex width and the crypto source MUST match the other SDKs byte-for-byte:
  * Python `secrets.token_hex(3)`, Go `crypto/rand` 3 bytes -> hex, TS
- * `crypto.getRandomValues` over a 3-byte `Uint8Array` -> hex.
+ * `node:crypto` `randomBytes(3)` -> hex.
  */
 function randomHexSuffix(): string {
-  const randomBytes = new Uint8Array(3);
-  crypto.getRandomValues(randomBytes);
-  return Array.from(randomBytes)
-    .map((byteValue) => byteValue.toString(16).padStart(2, "0"))
-    .join("");
+  // node:crypto, not the global WebCrypto: the global is absent on Node 18
+  // without a flag, which made minting a session throw (S7 F10, 2026-12-13).
+  return randomBytes(3).toString("hex");
 }
 
 /** A fresh local session uuid for `containerTag` (not yet registered). */
@@ -83,13 +73,14 @@ export function mintSessionUuid(containerTag: string): string {
 /**
  * The container tag and current session of one `Memory` instance.
  *
- * With `userId` the tag is known synchronously. Without it the tag is
- * `mem-` + the first 12 hex of SHA-256(apiKey), computed ASYNC; until `ready`
- * resolves the tag reads `"mem-init"` and the session uuid `""`.
+ * The tag is `userId` when given, otherwise `mem-` + the first 12 hex of
+ * SHA-256(apiKey). Both are known synchronously at construction (since
+ * 2026-12-13); `ready` is kept, already resolved, so every `await ready` in the
+ * SDK and in caller code keeps working.
  */
 export class MemoryIdentity {
   private tag: string;
-  /** Current session uuid (`""` until the async tag derivation lands). */
+  /** Current session uuid (minted locally at construction; not yet registered). */
   sessionUuid: string;
   /** True only after a successful createSession/openSession (server ledger). */
   sessionRegistered = false;
@@ -97,19 +88,9 @@ export class MemoryIdentity {
   readonly ready: Promise<void>;
 
   constructor(apiKey: string, userId?: string) {
-    if (userId) {
-      this.tag = userId;
-      this.sessionUuid = mintSessionUuid(userId);
-      this.ready = Promise.resolve();
-      return;
-    }
-    // Temporary tag — replaced exactly once when the async hash resolves.
-    this.tag = "mem-init";
-    this.sessionUuid = "";
-    this.ready = deriveTag(apiKey).then((hash) => {
-      this.tag = `mem-${hash}`;
-      this.sessionUuid = mintSessionUuid(this.tag);
-    });
+    this.tag = userId ? userId : `mem-${deriveTag(apiKey)}`;
+    this.sessionUuid = mintSessionUuid(this.tag);
+    this.ready = Promise.resolve();
   }
 
   /** The container tag every memory of this user/agent is grouped under. */

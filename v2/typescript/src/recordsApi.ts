@@ -33,6 +33,7 @@ import type { MetadataPatch } from "./recordMetadataPatch.js";
 import { resolveRecordScope, scopeParams, withScopeQuery } from "./recordScope.js";
 import type { BatchContentOptions, ByIdOptions } from "./recordScope.js";
 import type { ContextResult, GroundingResult } from "./types.js";
+import { invalidArgumentError } from "./errors.js";
 
 /** By-id surface of `Memory`. Holds no state: it borrows the transport. */
 export abstract class MemoryRecordsApi extends MemoryAcervoApi {
@@ -47,7 +48,7 @@ export abstract class MemoryRecordsApi extends MemoryAcervoApi {
    */
   async get(recordId: number, options?: ByIdOptions): Promise<Record<string, unknown>> {
     if (recordId <= 0) {
-      throw new Error("get: recordId must be > 0");
+      throw invalidArgumentError("get: recordId must be > 0");
     }
     const scope = resolveRecordScope("get", options?.scope);
     return this.searchTransport.get<Record<string, unknown>>(
@@ -105,7 +106,7 @@ export abstract class MemoryRecordsApi extends MemoryAcervoApi {
     maxDepth?: number,
     options?: ByIdOptions): Promise<GroundingResult> {
     if (recordId <= 0) {
-      throw new Error("getGrounding: recordId must be > 0");
+      throw invalidArgumentError("getGrounding: recordId must be > 0");
     }
     const scope = resolveRecordScope("getGrounding", options?.scope);
     const params: Record<string, string> = {};
@@ -181,7 +182,7 @@ export abstract class MemoryRecordsApi extends MemoryAcervoApi {
     }> & { score?: never },
     options?: ByIdOptions): Promise<void> {
     if (fields && Object.prototype.hasOwnProperty.call(fields, "score")) {
-      throw new Error(
+      throw invalidArgumentError(
         "update: cannot change score — PATCH /api/v1/records/{id} has no score " +
         "field and drops the key while answering 200; use setScore(recordId, score)");
     }
@@ -206,10 +207,10 @@ export abstract class MemoryRecordsApi extends MemoryAcervoApi {
    */
   async setScore(recordId: number, score: number): Promise<void> {
     if (recordId <= 0) {
-      throw new Error("setScore: recordId must be > 0");
+      throw invalidArgumentError("setScore: recordId must be > 0");
     }
     if (!Number.isInteger(score) || score < 1 || score > 10) {
-      throw new Error(`setScore: score must be an integer between 1 and 10, got ${score}`);
+      throw invalidArgumentError(`setScore: score must be an integer between 1 and 10, got ${score}`);
     }
     await this.searchTransport.post("/api/v1/records/set-score", { ids: [recordId], score });
   }

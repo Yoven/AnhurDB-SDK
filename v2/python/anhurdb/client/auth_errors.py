@@ -73,6 +73,8 @@ class AnhurAuthRefusedError(AnhurAuthError):
     bad key. The server always said why; this keeps it. Subclassing keeps
     every existing ``except AnhurAuthError`` working unchanged."""
 
+    code: str  # narrowed from AnhurError.code: this subclass always sets a string
+
     def __init__(self, status_code: int, code: str = "", detail: str = "", error_type: str = ""):
         if code and detail:
             message = f"Authentication failed (HTTP {status_code}): {code}: {detail}"

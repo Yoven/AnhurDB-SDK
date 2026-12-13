@@ -32,10 +32,10 @@ func (m *Memory) Create(ctx context.Context, sessionUUID, content string, opts .
 		return nil, ErrEmptyAPIKey
 	}
 	if sessionUUID == "" {
-		return nil, fmt.Errorf("Create: sessionUUID is required")
+		return nil, newValidationError("INVALID_PARAM: Create: sessionUUID is required")
 	}
 	if content == "" {
-		return nil, ErrEmptyInput
+		return nil, newEmptyInputError("Create", "content")
 	}
 
 	cfg := &createConfig{}

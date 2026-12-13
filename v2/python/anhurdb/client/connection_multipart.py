@@ -19,16 +19,14 @@ import json
 from typing import Any, Dict, Optional
 
 from ..version import USER_AGENT
-from .auth_errors import auth_error_from_response
 from .connection_guards import read_capped_body
-from .scope_errors import scope_error_from_response
-from .session_limit import session_record_limit_from_response
 from .connection_host import MultipartUploadHost
 from .exceptions import (
     AnhurError,
     AnhurConnectionError,
-    AnhurQueryError,
 )
+from .local_refusals import invalid_argument
+from .response_errors import error_from_response
 
 
 class MultipartUploadMixin:
@@ -65,8 +63,11 @@ class MultipartUploadMixin:
             Parsed JSON response body."""
         session = self._session
         if session is None:
-            raise AnhurConnectionError(
-                "Connection not established. Use 'async with' or call connect() first."
+            # A usage error, never a retryable transport failure (S7 F03).
+            raise invalid_argument(
+                "upload",
+                "connection not established; use 'async with Memory(...)' "
+                "or call 'await client.connect()' first",
             )
 
         form = aiohttp.FormData()
@@ -95,52 +96,11 @@ class MultipartUploadMixin:
                 raw = await read_capped_body(response, self._max_response_size)
                 body_text = raw.decode("utf-8", errors="replace")
 
-                if response.status in (401, 403):
-                    # Same typed refusal as the JSON path; this path used to
-                    # drop status_code too, so kind read "transport".
-                    raise auth_error_from_response(response.status, body_text)
-                elif response.status in (400, 422):
-                    # ADR-0048: acervo_read_only is typed; any other 400/422 is generic.
-                    acervo_error = scope_error_from_response(response.status, body_text)
-                    if acervo_error is not None:
-                        raise acervo_error
-                    raise AnhurQueryError(
-                        f"Invalid request (HTTP {response.status}): {body_text[:500]}",
-                        status_code=response.status,
-                    )
-                elif response.status == 404:
-                    raise AnhurQueryError(f"Resource not found (HTTP 404): {path}", status_code=404)
-                elif response.status == 409:
-                    limit_error = session_record_limit_from_response(409, body_text)
-                    if limit_error is not None:
-                        raise limit_error
-                    # The tenant-library collision refuses an upload with 409 + code.
-                    scope_error = scope_error_from_response(409, body_text)
-                    if scope_error is not None:
-                        raise scope_error
-                    raise AnhurQueryError(f"Conflict (HTTP 409): {body_text[:500]}", status_code=409)
-                elif response.status == 415:
-                    raise AnhurQueryError(f"Unsupported media type (HTTP 415): {body_text[:500]}", status_code=415)
-                elif response.status == 429:
-                    raise AnhurError(f"Rate limited (HTTP 429): {body_text[:200]}", status_code=429)
-                elif response.status in (301, 302, 303, 307, 308):
-                    raise AnhurError(
-                        f"Server returned redirect (HTTP {response.status}). "
-                        f"Redirects are disabled to prevent credential leakage.",
-                        status_code=response.status,
-                    )
-                elif response.status >= 500:
-                    raise AnhurError(f"Server error (HTTP {response.status}): {body_text[:500]}", status_code=response.status)
-                elif response.status >= 400:
-                    # Junior Tip [no silent success on a refusal — 2026-11-27]: 413
-                    # (too_large), 405, 408, 410… used to fall through and parse as
-                    # an empty UploadResult(record_id=0) — data silently lost. Any
-                    # unhandled 4xx is an error, as in Go (response.go default case)
-                    # and TypeScript (!response.ok).
-                    raise AnhurQueryError(
-                        f"Request refused (HTTP {response.status}): {body_text[:500]}",
-                        status_code=response.status,
-                    )
+                # Same classifier as the JSON path (``response_errors.py``): a
+                # second copy of the status ladder had already drifted once.
+                status_error = error_from_response(response.status, body_text, path)
+                if status_error is not None:
+                    raise status_error
 
                 if not body_text:
                     return {}
@@ -160,7 +120,8 @@ class MultipartUploadMixin:
             ) from exc
         except aiohttp.ClientError as exc:
             raise AnhurConnectionError(
-                f"Failed to connect to AnhurDB: {type(exc).__name__}"
+                f"Failed to connect to AnhurDB: {type(exc).__name__}",
+                kind=AnhurError.KIND_TRANSPORT,
             ) from exc
 
     # -- Internal request engine --------------------------------------------

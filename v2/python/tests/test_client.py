@@ -54,8 +54,11 @@ class TestHTTPConnection(unittest.TestCase):
 
     def test_rejects_crlf_in_api_key(self):
         """Header injection protection: CRLF in api_key must raise."""
-        with self.assertRaises(ValueError):
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug); a constructor
+        # refusal is the contract's AnhurQueryError(status_code=400).
+        with self.assertRaises(AnhurQueryError) as caught:
             HTTPConnection("http://localhost:8080", "bad\nkey")
+        self.assertEqual(caught.exception.status_code, 400)
 
     def test_rejects_null_byte_in_tenant_id(self):
         with self.assertRaises(AnhurQueryError):
@@ -66,8 +69,12 @@ class TestMemory(unittest.TestCase):
     """Tests for the Memory (simple API) class."""
 
     def test_requires_api_key(self):
-        with self.assertRaises(ValueError):
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug); a constructor
+        # refusal is the contract's AnhurQueryError(status_code=400).
+        with self.assertRaises(AnhurQueryError) as caught:
             Memory(api_key="")
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertFalse(caught.exception.retryable)
 
     def test_env_fallback(self):
         """Falls back to ANHUR_API_KEY env var."""
@@ -135,8 +142,12 @@ class TestMemoryConstruction(unittest.TestCase):
     """Constructor defaults of the one client (``AnhurClient`` removed in 4.0.0)."""
 
     def test_requires_api_key(self):
-        with self.assertRaises(ValueError):
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug); a constructor
+        # refusal is the contract's AnhurQueryError(status_code=400).
+        with self.assertRaises(AnhurQueryError) as caught:
             Memory(api_key="")
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertFalse(caught.exception.retryable)
 
     def test_default_url_is_the_cloud_endpoint(self):
         # The removed AnhurClient alias defaulted to http://localhost:8080;

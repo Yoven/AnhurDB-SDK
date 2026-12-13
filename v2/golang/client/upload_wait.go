@@ -127,7 +127,12 @@ func (m *Memory) WaitForUpload(ctx context.Context, uploadID int64, opts WaitUpl
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			// Junior Tip [same wrap as WaitForExport, F02 2026-12-13]: the raw
+			// ctx.Err() had no Kind/Retryable, so a cancelled wait fell through
+			// every classified branch of the caller. newTransportError makes a
+			// deadline a retryable timeout and a caller cancel a non-retryable
+			// "request cancelled by the caller", with errors.Is on the cause intact.
+			return nil, newTransportError(fmt.Sprintf("GET /api/v1/upload/%d/status", uploadID), ctx.Err())
 		case <-time.After(opts.Interval):
 		}
 	}

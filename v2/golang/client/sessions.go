@@ -76,11 +76,18 @@ func (m *Memory) GetSessionHistory(ctx context.Context, sessionUUID string, limi
 		return nil, ErrEmptyAPIKey
 	}
 
+	if strings.TrimSpace(sessionUUID) == "" {
+		return nil, newValidationError("INVALID_PARAM: GetSessionHistory: sessionUUID is required")
+	}
+
 	params := url.Values{}
 	params.Set("limit", strconv.Itoa(limit))
 	params.Set("offset", strconv.Itoa(offset))
 
-	path := fmt.Sprintf("/api/v1/sessions/%s/history", sessionUUID)
+	// Junior Tip [escape every path segment, F07 2026-12-13]: an unescaped
+	// "a/b?c" turned into another route plus a query string. The sibling
+	// ManifestSession / ListChat already used url.PathEscape.
+	path := fmt.Sprintf("/api/v1/sessions/%s/history", url.PathEscape(sessionUUID))
 	return m.conn.Get(ctx, path, params)
 }
 
@@ -102,6 +109,10 @@ func (m *Memory) GetSessionClusters(ctx context.Context, sessionUUID string, eps
 		return nil, ErrEmptyAPIKey
 	}
 
+	if strings.TrimSpace(sessionUUID) == "" {
+		return nil, newValidationError("INVALID_PARAM: GetSessionClusters: sessionUUID is required")
+	}
+
 	params := url.Values{}
 	// Junior Tip [0 means "let the server decide", 2026-09-14]: the handler
 	// (server/handler/record_clustering.go:31-42) only overrides its defaults
@@ -117,7 +128,7 @@ func (m *Memory) GetSessionClusters(ctx context.Context, sessionUUID string, eps
 		params.Set("min", strconv.Itoa(minPoints))
 	}
 
-	path := fmt.Sprintf("/api/v1/sessions/%s/clusters", sessionUUID)
+	path := fmt.Sprintf("/api/v1/sessions/%s/clusters", url.PathEscape(sessionUUID))
 	return m.conn.Get(ctx, path, params)
 }
 
@@ -167,8 +178,7 @@ func (m *Memory) CreateSession(ctx context.Context, opts ...CreateSessionOption)
 	if registeredSessionID == "" {
 		return "", fmt.Errorf("create session: server returned empty session_id")
 	}
-	m.sessionUUID = registeredSessionID
-	m.sessionRegistered = true
+	m.setSession(registeredSessionID, true)
 	return registeredSessionID, nil
 }
 

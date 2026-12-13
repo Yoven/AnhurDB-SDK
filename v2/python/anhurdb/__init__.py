@@ -122,6 +122,7 @@ from .client.exceptions import (
     AnhurError,
     AnhurAuthError,
     AnhurQueryError,
+    AnhurInvalidArgumentError,
     AnhurConnectionError,
     AnhurUploadWaitTimeout,
     AnhurExportWaitTimeout,
@@ -131,6 +132,7 @@ from .client.exceptions import (
     AnhurUploadStatusAmbiguousError,
     AnhurLibraryDeletePartialError,
     AnhurUnexpectedResponseError,
+    AnhurContentIntegrityError,
 )
 from .client.acervo_scopes import SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY
 from .client.record_scope import (
@@ -263,6 +265,7 @@ __all__ = [
     "AUTH_CODE_IMPERSONATION_REQUIRED",
     "AUTH_CODE_INVALID_KEY",
     "AnhurQueryError",
+    "AnhurInvalidArgumentError",
     "AnhurConnectionError",
     "AnhurSessionRecordLimitError",
     "AnhurUploadWaitTimeout",
@@ -272,6 +275,7 @@ __all__ = [
     "AnhurUploadStatusAmbiguousError",
     "AnhurLibraryDeletePartialError",
     "AnhurUnexpectedResponseError",
+    "AnhurContentIntegrityError",
     "RECORD_SCOPES",
     "SCOPE_SESSIONS",
     "SCOPE_TENANT_SHARED",

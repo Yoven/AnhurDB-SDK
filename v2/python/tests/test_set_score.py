@@ -14,6 +14,12 @@ import asyncio
 import unittest
 
 from anhurdb.client import Memory
+from anhurdb.client.exceptions import AnhurQueryError
+
+# Amended 2026-12-13 (S7 F03): the guards raised ValueError, which encoded the
+# bug; they now raise the contract's AnhurQueryError(status_code=400). The
+# "accepts" cases now prove the call got PAST the guard by its message, since
+# the not-connected refusal is also an AnhurQueryError.
 
 
 class SetScoreContractTest(unittest.TestCase):
@@ -22,7 +28,7 @@ class SetScoreContractTest(unittest.TestCase):
 
     def test_update_refuses_score_instead_of_dropping_it(self):
         """Antes desta guarda a chamada devolvia sucesso e não gravava nada."""
-        with self.assertRaises(ValueError) as raised:
+        with self.assertRaises(AnhurQueryError) as raised:
             asyncio.run(self.memory.update(42, score=8))
 
         message = str(raised.exception)
@@ -31,7 +37,7 @@ class SetScoreContractTest(unittest.TestCase):
 
     def test_update_refuses_score_even_alongside_other_fields(self):
         """O caso perigoso: summary gravaria, score não — sucesso parcial."""
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AnhurQueryError):
             asyncio.run(self.memory.update(42, summary="novo", score=8))
 
     def test_update_still_accepts_ordinary_fields(self):
@@ -43,13 +49,14 @@ class SetScoreContractTest(unittest.TestCase):
         """
         with self.assertRaises(Exception) as raised:
             asyncio.run(self.memory.update(42, summary="novo"))
-        self.assertNotIsInstance(raised.exception, ValueError)
+        self.assertIn("connection not established", str(raised.exception))
 
     def test_set_score_rejects_values_outside_the_schema_range(self):
         for invalid_score in (0, -1, 11, 99):
             with self.subTest(score=invalid_score):
-                with self.assertRaises(ValueError):
+                with self.assertRaises(AnhurQueryError) as raised:
                     asyncio.run(self.memory.set_score(42, invalid_score))
+                self.assertEqual(raised.exception.status_code, 400)
 
     def test_set_score_accepts_the_boundaries(self):
         """1 e 10 são válidos: a guarda não pode cortar as pontas da faixa."""
@@ -57,7 +64,7 @@ class SetScoreContractTest(unittest.TestCase):
             with self.subTest(score=valid_score):
                 with self.assertRaises(Exception) as raised:
                     asyncio.run(self.memory.set_score(42, valid_score))
-                self.assertNotIsInstance(raised.exception, ValueError)
+                self.assertIn("connection not established", str(raised.exception))
 
 
 if __name__ == "__main__":

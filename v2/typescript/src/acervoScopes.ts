@@ -7,7 +7,7 @@
  * @module
  */
 
-import { AnhurError } from "./errors.js";
+import { invalidArgumentError } from "./errors.js";
 
 /** Reads ONLY the integrator acervo (L4). */
 export const SEARCH_SCOPE_PUBLIC_LIBRARY = "public_library";
@@ -21,7 +21,7 @@ export const SEARCH_SCOPE_LIBRARY_ALL = "library_all";
  * server refuses it (400): ignoring it would let a caller believe it had narrowed a search it
  * had not. A blank or non-string name is refused too.
  *
- * @throws {AnhurError} `INVALID_PARAM: ...` (invalid_request, not retryable).
+ * @throws {AnhurQueryError} `INVALID_PARAM: ...` (HTTP 400, invalid_request, not retryable; S7 F03).
  */
 export function validateSpecializations(
   scope: string,
@@ -29,20 +29,14 @@ export function validateSpecializations(
 ): string[] {
   if (specializations === undefined || specializations.length === 0) return [];
   if (scope !== SEARCH_SCOPE_PUBLIC_LIBRARY && scope !== SEARCH_SCOPE_LIBRARY_ALL) {
-    throw new AnhurError(
+    throw invalidArgumentError(
       `INVALID_PARAM: 'specializations' is only valid with scope '${SEARCH_SCOPE_PUBLIC_LIBRARY}' ` +
         `or '${SEARCH_SCOPE_LIBRARY_ALL}'`,
-      undefined,
-      "invalid_request",
     );
   }
   for (const name of specializations) {
     if (typeof name !== "string" || name.trim() === "") {
-      throw new AnhurError(
-        "INVALID_PARAM: 'specializations' must not contain an empty name",
-        undefined,
-        "invalid_request",
-      );
+      throw invalidArgumentError("INVALID_PARAM: 'specializations' must not contain an empty name");
     }
   }
   return [...specializations];
@@ -55,23 +49,17 @@ export function validateSpecializations(
  * timestamps, no one-digit months), year 1900..2099, only with the two acervo scopes. It is NOT
  * the store legs' `as_of` (an RFC3339 instant): different key, different meaning, never merged.
  *
- * @throws {AnhurError} `INVALID_PARAM: ...` (invalid_request, not retryable).
+ * @throws {AnhurQueryError} `INVALID_PARAM: ...` (HTTP 400, invalid_request, not retryable; S7 F03).
  */
 export function validateAcervoAsOf(scope: string, acervoAsOf: string | undefined): string {
   if (acervoAsOf === undefined || acervoAsOf === "") return "";
   if (scope !== SEARCH_SCOPE_PUBLIC_LIBRARY && scope !== SEARCH_SCOPE_LIBRARY_ALL) {
-    throw new AnhurError(
+    throw invalidArgumentError(
       `INVALID_PARAM: 'acervoAsOf' is only valid with scope '${SEARCH_SCOPE_PUBLIC_LIBRARY}' ` +
         `or '${SEARCH_SCOPE_LIBRARY_ALL}'`,
-      undefined,
-      "invalid_request",
     );
   }
-  const malformed = new AnhurError(
-    "INVALID_PARAM: 'acervoAsOf' must be a day in the form YYYY-MM-DD",
-    undefined,
-    "invalid_request",
-  );
+  const malformed = invalidArgumentError("INVALID_PARAM: 'acervoAsOf' must be a day in the form YYYY-MM-DD");
   if (typeof acervoAsOf !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(acervoAsOf)) throw malformed;
   const year = Number(acervoAsOf.slice(0, 4));
   const month = Number(acervoAsOf.slice(5, 7));
@@ -84,11 +72,7 @@ export function validateAcervoAsOf(scope: string, acervoAsOf: string | undefined
     throw malformed;
   }
   if (year < 1900 || year > 2099) {
-    throw new AnhurError(
-      "INVALID_PARAM: 'acervoAsOf' year must be between 1900 and 2099",
-      undefined,
-      "invalid_request",
-    );
+    throw invalidArgumentError("INVALID_PARAM: 'acervoAsOf' year must be between 1900 and 2099");
   }
   return acervoAsOf;
 }

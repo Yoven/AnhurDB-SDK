@@ -11,6 +11,7 @@ from typing import Dict, Optional
 
 from .connection import HTTPConnection
 from .exceptions import AnhurQueryError, AnhurUploadWaitTimeout
+from .local_refusals import invalid_argument
 from .record_scope import resolve_record_scope, scope_params, upload_status_scope
 from ..models.upload import UploadResult, UploadStatusResult
 
@@ -80,12 +81,14 @@ class UploadMixin:
             resolved_mode = "chat"
         if resolved_mode == "chat":
             if not session_id:
-                raise ValueError(
+                raise invalid_argument(
+                    "upload",
                     "session_id is required — create a session first "
                     "(await create_session())"
                 )
             if linked_episodic_id is None or int(linked_episodic_id) <= 0:
-                raise ValueError(
+                raise invalid_argument(
+                    "upload",
                     "linked_episodic_id is required for chat uploads — "
                     "attach the file to the episodic turn"
                 )

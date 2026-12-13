@@ -1,16 +1,67 @@
 # Go SDK Changelog
 
+## Unreleased
+
+Changes on the tree after the `v2/golang/v4.2.0` tag. The version constant still
+says 4.2.0; no tag carries these yet.
+
+### Added (after 4.2.0, already on main)
+- `WithAcervoAsOf("YYYY-MM-DD")`: the L4 acervo reference day (`acervo_as_of`, ADR-0049 §9),
+  only with `public_library` / `library_all`; refused locally (400) on other scopes or a bad day.
+- `AcervoProvenance.SourceURL`, `ValidFrom`, `ValidTo` (`source_url`, `valid_from`, `valid_to`)
+  on the L4 provenance.
+
+### Fixed — error contract (S7 batch, 2026-12-13; same behaviour in Python and TypeScript)
+- **`content_integrity` is permanent (F01).** A 500 `{"error":"content_integrity"}` is still an
+  `*APIError` (500, kind `server`) but now carries `Code == client.ContentIntegrityCode`, matches
+  `errors.Is(err, client.ErrContentIntegrity)` and has `Retryable() == false`. Every other 5xx is
+  unchanged (retryable).
+- **Caller cancellation is not a timeout (F02).** A cancelled `ctx` (`context.Canceled`) is a
+  `*TransportError` of kind `transport`, `Retryable() == false`, message
+  `<op>: request cancelled by the caller`, and `errors.Is(err, context.Canceled)` stays true. It
+  no longer matches `ErrConnectionFail`. A deadline (`context.DeadlineExceeded`,
+  `http.Client.Timeout`) stays kind `timeout`, retryable. `WaitForUpload` now wraps the ctx error
+  the same way `WaitForExport` does (it returned the raw `ctx.Err()`).
+- **Local argument refusals are typed (F03).** These now return the client-side `*APIError`
+  (400, `invalid_request`, not retryable, message `INVALID_PARAM: <Method>: ...`) instead of a bare
+  `fmt.Errorf` or sentinel: `Add` with no open session or empty text, `Create` (empty session or
+  content), `Get` / `GetGrounding` (id <= 0), `Update` with `score`, `SetScore` out of 1..10,
+  `UploadFile` chat without session or episodic, `ManifestSession` / `ListChat` /
+  `GetSessionHistory` / `GetSessionClusters` without a uuid, `AppendMainIDs` / `AppendRelatedIDs` /
+  `LinkConsolidated` (id <= 0), `Search` / `SmartSearch` / `SearchByType` with an empty query or
+  type. The empty-text sites still match `errors.Is(err, ErrEmptyInput)`; only `err ==
+  ErrEmptyInput` (never the contract) is now false. `ErrEmptyAPIKey` is the same single value (`==`
+  still works) and is now a client-side `*APIError` 400. `*UnsupportedOptionError` gained `Kind()`
+  (`invalid_request`), `Retryable()` (false) and `StatusCode()` (400).
+- **Data race on the session state (F04).** `NewSession`, `OpenSession`, `CreateSession`,
+  `SessionID`, `String`, `Add` and `SearchSession` now share a lock; `go test -race` was red.
+- **Search temporal filters are sent (F05).** `WithAsOf` / `WithSince` / `WithUntil` on `Search`,
+  `SearchSession`, `Recall` and the scope shortcuts now reach `POST /api/v1/search` as `as_of` /
+  `since` / `until` (they were accepted and dropped). `as_of` with `since`/`until` is refused
+  locally: `INVALID_PARAM: Search: as_of cannot be combined with since or until`.
+- **Session uuid escaped in the path (F07).** `GetSessionHistory` / `GetSessionClusters` use
+  `url.PathEscape`, like `ManifestSession` / `ListChat`.
+- **Body-read failures are typed (F09).** A body that breaks off after the headers (reset, stall,
+  deadline) is a `*TransportError` (kind `transport` or `timeout`) on the data routes and on
+  `ClientAPI`, not a bare `fmt.Errorf("reading response body")`.
+
+### Docs
+- README: compile fixes for the config, core-calls, discovery, graph and entity examples; the
+  error-handling example no longer drops errors without a type; sync model, timeouts and
+  cancellation stated; temporal search filters documented.
+- The 4.2.0 entry below used the Python names; it now names the Go API.
+
 ## 4.2.0 — 2026-12-06
 
 Default endpoint is now `https://db.anhur.io` (was `https://anhurdb.yoven.ai`; both answer the same
 data plane). `ANHUR_URL` / the `url` argument still override it.
 
 ### Added
-- Client export (`create_export`, `export_status`, `download_export` with Range resume, `wait_for_export`) on `ClientAPI`, edge format, and the server `Retry-After` on `AnhurClientAPIError`.
-- `descend` search option over the memory pyramid (ADR-0041 F4), `SearchResult.path`, `SearchResponse.index`, `RetrievalMeta.descend_used`.
+- Client export (`CreateExport`, `ExportStatus`, `DownloadExport` with Range resume, `WaitForExport`) on `ClientAPI`, edge format, and the server `Retry-After` on `*ClientAPIError` (`RetryAfter`).
+- `WithDescend()` search option over the memory pyramid (ADR-0041 F4), `SearchResult.Path`, `SearchOutcome.Index`, `RetrievalMeta.DescendUsed`.
 - `document` memory type (ADR-0041 F1).
-- L4 acervo (ADR-0048): scopes `public_library` and `library_all`, `specializations` on search, `retrieval.refused_specializations`, `retrieval.acervo`, `provenance_detail`, `get_acervo_subscription`, batch-content with `public_library`, typed `acervo_read_only` refusal.
-- L4 page fields on the provenance (`page_start`, `page_end`, `has_page_image`, `page_prev`, `page_next`, `document_title`, `document_filename`) and a method to open one page (`get_acervo_page`, variants `webp`, `thumb`, `text`).
+- L4 acervo (ADR-0048): scopes `public_library` and `library_all` (`SearchPublicLibrary`, `SearchLibraryAll`), `WithSpecializations` on search, `RetrievalMeta.RefusedSpecializations`, `RetrievalMeta.Acervo`, `SearchResult.ProvenanceDetail`, `GetAcervoSubscription`, `BatchReadContent` with `public_library`, typed `*AcervoReadOnlyError` (`acervo_read_only`).
+- L4 page fields on the provenance (`page_start`, `page_end`, `has_page_image`, `page_prev`, `page_next`, `document_title`, `document_filename`) and a method to open one page (`GetAcervoPage`, variants `webp`, `thumb`, `text`).
 
 ### Fixed
 - `X-Tenant-ID` bound is the composite store length, up to 133 characters (was 64).

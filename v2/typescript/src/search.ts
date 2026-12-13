@@ -20,6 +20,7 @@
  */
 
 import type { HttpClient } from "./client.js";
+import { invalidArgumentError } from "./errors.js";
 import { normalizeSessions } from "./sessionFilter.js";
 import { buildSearchPayload, nestSearchResults } from "./searchRequest.js";
 import { checkSearchKnobsHonored } from "./searchMode.js";
@@ -41,10 +42,10 @@ export abstract class MemorySearchApi {
   /**
    * Resolves once the container tag exists.
    *
-   * Junior Tip [why every search awaits it]: with no explicit `userId` the
-   * tag — and therefore the default session uuid — is derived from an ASYNC
-   * SHA-256 of the API key. A search issued in the same tick as the
-   * constructor would otherwise filter on an empty session.
+   * Junior Tip [why every search still awaits it]: until 2026-12-13 the tag
+   * came from an ASYNC SHA-256 and a search in the constructor's tick filtered
+   * on an empty session. The tag is synchronous now (`node:crypto`); the
+   * await is kept so a future async identity cannot reopen that hole.
    */
   protected abstract get searchTagReady(): Promise<void>;
   /** Current session uuid, or `""` when none has been opened yet. */
@@ -135,7 +136,8 @@ export abstract class MemorySearchApi {
     sessions: string[],
     options?: SearchOptions): Promise<SearchWithRetrievalResult> {
     if (!query) {
-      throw new Error("query cannot be empty");
+      // S7 F03: the contract's 400 query error, not a plain Error.
+      throw invalidArgumentError("query cannot be empty");
     }
     const resolvedSessions = normalizeSessions(sessions);
     await this.searchTagReady;

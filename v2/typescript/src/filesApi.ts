@@ -15,7 +15,7 @@
  */
 
 import { MemoryRecordsApi } from "./recordsApi.js";
-import { AnhurQueryError } from "./errors.js";
+import { AnhurQueryError, invalidArgumentError } from "./errors.js";
 import { resolveRecordScope, scopeParams, uploadStatusScope } from "./recordScope.js";
 import type { ByIdOptions } from "./recordScope.js";
 import { pollUploadUntilTerminal } from "./uploadWait.js";
@@ -170,12 +170,12 @@ export abstract class MemoryFilesApi extends MemoryRecordsApi {
     }
     if (mode === "chat") {
       if (!options?.sessionId) {
-        throw new Error(
+        throw invalidArgumentError(
           "session_id is required — create a session first (POST /api/v1/sessions)",
         );
       }
       if (options.linkedEpisodicId === undefined || options.linkedEpisodicId <= 0) {
-        throw new Error(
+        throw invalidArgumentError(
           "linked_episodic_id is required for chat uploads — attach the file to the episodic turn",
         );
       }

@@ -73,17 +73,18 @@ func main() {
 
 ```go
 // Cloud (default)
-mem := anhurdb.NewMemory("anhur_xxx")
+cloudMem := anhurdb.NewMemory("anhur_xxx")
 
 // Self-hosted
-mem := anhurdb.NewMemory("key", anhurdb.WithURL("http://localhost:8000"))
+selfHostedMem := anhurdb.NewMemory("key", anhurdb.WithURL("http://localhost:8000"))
 
 // With explicit user ID and tenant
-mem := anhurdb.NewMemory("key",
+tenantMem := anhurdb.NewMemory("key",
     anhurdb.WithUserID("user-123"),
     anhurdb.WithTenantID("tenant-a"),
     anhurdb.WithTimeout(60 * time.Second),
 )
+_, _, _ = cloudMem, selfHostedMem, tenantMem
 ```
 
 | Option | Description |
@@ -103,7 +104,7 @@ sessionID, err := mem.CreateSession(ctx)               // Required before writes
 result, err := mem.Add(ctx, "text",
     anhurdb.WithMode("ingest"), anhurdb.WithSessionID(sessionID))
 hits, err := mem.Search(ctx, "query", anhurdb.SessionsAll())          // Hybrid plane search (lexical + server-side embedding) — the conceptual entry point
-hits, err := mem.Search(ctx, "query", []string{sessionID}, anhurdb.WithLimit(20)) // One chat, with options
+hits, err = mem.Search(ctx, "query", []string{sessionID}, anhurdb.WithLimit(20))  // One chat, with options
 profile, err := mem.Profile(ctx)                       // User profile (?tag=)
 ```
 
@@ -171,12 +172,24 @@ that one case warns instead of failing.
 An unknown mode is refused before the request leaves:
 `INVALID_PARAM: 'mode' "x" is not supported; use "fast", "balanced" or "semantic"`.
 
+Bi-temporal filters (RFC3339 UTC) are sent as `as_of` / `since` / `until` on
+`Search`, `SearchSession`, `Recall` and the scope shortcuts. `as_of` (a snapshot
+instant) cannot be combined with `since`/`until` (a window): the mix is refused
+locally with `INVALID_PARAM: Search: as_of cannot be combined with since or until`.
+
+```go
+hits, err := mem.Search(ctx, "refund policy", anhurdb.SessionsAll(),
+    client.WithSince("2026-01-01T00:00:00Z"), client.WithUntil("2026-02-01T00:00:00Z"))
+hits, err = mem.Search(ctx, "refund policy", anhurdb.SessionsAll(),
+    client.WithAsOf("2026-03-15T12:00:00Z"))
+```
+
 ### Search & Discovery
 
 ```go
 hits, err := mem.SearchByType(ctx, "fact", anhurdb.SessionsAll(), 50) // Tenant type filter only — not a Shared Data plane switch
 raw, err := mem.SmartSearch(ctx, "query", anhurdb.SessionsAll(), 10)  // Lexical only (weight-boosted FTS, no embedding) — keywords/identifiers
-hits, err := mem.Recall(ctx, "query", anhurdb.SessionsAll(), 20)      // Same engine as Search, MCP naming
+hits, err = mem.Recall(ctx, "query", anhurdb.SessionsAll(), 20)       // Same engine as Search, MCP naming
 records, err := mem.Recent(ctx, 5)                     // Most recent
 ```
 
@@ -184,7 +197,7 @@ records, err := mem.Recent(ctx, 5)                     // Most recent
 
 ```go
 walk, err := mem.Walk(ctx, 42, 3)                      // BFS traversal
-walk, err := mem.WalkSemantic(ctx, 42, 3)              // Vector-weighted
+semanticWalk, err := mem.WalkSemantic(ctx, 42, 3)      // Vector-weighted
 topo, err := mem.GetContext(ctx, 42)                    // 1-hop neighbors
 content, err := mem.ReadContent(ctx, 42)               // Full payload
 ```
@@ -211,7 +224,7 @@ err = mem.UpsertEntityEdge(ctx, 1, 2, "works_at",
 
 // Cross-layer links
 err = mem.LinkRecordEntity(ctx, 42, entity.ID, "mentions")
-entities, err := mem.GetRecordEntities(ctx, 42)
+recordEntities, err := mem.GetRecordEntities(ctx, 42)
 ```
 
 ### Batch Operations
@@ -464,6 +477,10 @@ There is no `from_client_key` equivalent on `Memory`; use `ClientAPI` to mint to
 
 ## Error Handling
 
+Every call is synchronous and blocking, takes `ctx` first and honours its
+deadline and cancellation. The SDK never retries; each error answers "is
+retrying worth it?" through `Kind()` and `Retryable()`.
+
 ```go
 import "errors"
 
@@ -474,33 +491,57 @@ if err != nil {
 result, err := mem.Add(ctx, "text",
     anhurdb.WithMode("ingest"), anhurdb.WithSessionID(sessionID))
 if err != nil {
+    var classified interface {
+        Kind() client.ErrorKind
+        Retryable() bool
+    }
     switch {
     case errors.Is(err, client.ErrUnauthorized):
         log.Fatal("Bad API key")
+    case errors.Is(err, context.Canceled): // you cancelled ctx: kind transport, not retryable
+        return
     case errors.Is(err, client.ErrConnectionFail): // *TransportError, kind transport (since 4.1.0)
-        log.Fatal("Server unreachable")
-    case errors.Is(err, client.ErrEmptyInput):
-        log.Fatal("Empty text")
+        log.Printf("server unreachable, retry later: %v", err)
+    case errors.As(err, &classified) && classified.Kind() == client.KindInvalidRequest:
+        // Local refusal (INVALID_PARAM ..., e.g. empty text, no open session) or HTTP 400/422.
+        log.Fatalf("fix the call: %v", err)
+    case errors.As(err, &classified):
+        log.Printf("%v (kind=%s, retryable=%v)", err, classified.Kind(), classified.Retryable())
     default:
-        var transportErr *client.TransportError
-        if errors.As(err, &transportErr) { // no HTTP response: transport or timeout
-            log.Printf("%s (kind=%s, retryable=%v)", transportErr, transportErr.Kind(), transportErr.Retryable())
-            return
-        }
-        var apiErr *client.APIError
-        if errors.As(err, &apiErr) {
-            log.Printf("HTTP %d: %s", apiErr.StatusCode, apiErr.Body)
-        }
+        // Not classified (e.g. a 2xx body that is not JSON): never drop it silently.
+        log.Printf("unclassified AnhurDB error: %v", err)
     }
 }
+_ = result
 ```
 
-A request that never produced an HTTP response is a `*client.TransportError`
-(`StatusCode() == 0`). Kind `transport` (server unreachable) also matches
-`errors.Is(err, client.ErrConnectionFail)`; kind `timeout` (deadline/cancel —
-the server may still have processed it) does not, while
-`errors.Is(err, context.DeadlineExceeded)` keeps working. Before 4.1.0 the
-`ErrConnectionFail` branch never fired.
+A request that never produced a usable HTTP response is a `*client.TransportError`
+(`StatusCode() == 0`), including a body that breaks off after the headers:
+
+| Cause | `Kind()` | `Retryable()` | Matches |
+|---|---|---|---|
+| Server unreachable, connection reset | `transport` | true | `ErrConnectionFail` |
+| `ctx` deadline or `WithTimeout` (default 30 s, covers the body read) | `timeout` | true — the server may still have processed it | `context.DeadlineExceeded` |
+| You cancelled `ctx` | `transport` | **false** — message `request cancelled by the caller` | `context.Canceled` |
+
+A write that timed out may or may not have been committed: decide idempotency
+before retrying it. `WaitForUpload` and `WaitForExport` wrap a cancelled or
+expired `ctx` the same way.
+
+Arguments that can never succeed are refused before any request with a
+client-side `*client.APIError` (400, kind `invalid_request`, not retryable,
+message `INVALID_PARAM: <Method>: ...`). The empty-text refusals still match
+`errors.Is(err, client.ErrEmptyInput)`; a Memory built without a key answers
+`client.ErrEmptyAPIKey` (also a 400 `*APIError`).
+
+### Content that failed integrity verification (HTTP 500, `content_integrity`)
+
+`ReadContent` / `BatchReadContent` on a record whose stored bytes fail
+authenticated decryption answer HTTP 500 `{"error":"content_integrity"}`. The SDK
+returns an `*APIError` with `Code == client.ContentIntegrityCode`, kind `server`
+and **`Retryable() == false`** (`errors.Is(err, client.ErrContentIntegrity)`):
+the same bytes fail on every read, so it needs an operator, not a retry. Every
+other 5xx stays retryable.
 
 ### Refused credential (HTTP 401/403): the server's reason
 
@@ -575,7 +616,9 @@ docs, err := retriever.GetRelevantDocuments(ctx, "user's role?")
 
 ## Thread Safety
 
-`Memory` is safe for concurrent use. The underlying `http.Client` handles connection pooling.
+`Memory` is safe for concurrent use: the `http.Client` pools connections and the
+current session (`NewSession`, `OpenSession`, `CreateSession`, `SessionID`) is
+guarded by a lock. Do not copy a `Memory` value after first use.
 
 ## License
 

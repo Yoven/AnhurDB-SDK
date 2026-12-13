@@ -20,9 +20,9 @@ import { buildRequestHeaders } from "./clientHeaders.js";
 // verbs and the multipart upload go through the SAME functions: when the two
 // paths each owned a private copy, one of them dropped the HTTP status and
 // turned every 404 into a "retryable transport failure".
-import { fetchOnce, parseJsonBody } from "./clientFetch.js";
-import { MAX_RESPONSE_SIZE, readCappedText } from "./clientResponse.js";
-import { AnhurError } from "./errors.js";
+import { REQUEST_TIMEOUT_MS, fetchOnce, parseJsonBody } from "./clientFetch.js";
+import { readCappedText } from "./clientResponse.js";
+import { readBodyBytes } from "./clientBody.js";
 
 /** HTTP methods the client supports. */
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
@@ -123,10 +123,8 @@ export class HttpClient {
       if (queryString) url += `?${queryString}`;
     }
     const response = await fetchOnce(url, path, { method: "GET", headers: { ...this.headers } });
-    const content = new Uint8Array(await response.arrayBuffer());
-    if (content.byteLength > MAX_RESPONSE_SIZE) {
-      throw new AnhurError(`Response exceeds maximum size (${MAX_RESPONSE_SIZE / (1024 * 1024)} MB)`);
-    }
+    // Streamed under the byte cap; a stall/reset mid-body is a typed error (S7 F09).
+    const content = await readBodyBytes(response, { timeoutMs: REQUEST_TIMEOUT_MS });
     return { content, contentType: response.headers.get("Content-Type") ?? "" };
   }
 
@@ -152,7 +150,7 @@ export class HttpClient {
       body: form,
     });
     // SECURITY: the 100 MB cap applies to uploads too — see readCappedText.
-    return parseJsonBody<T>(await readCappedText(response));
+    return parseJsonBody<T>(await readCappedText(response, REQUEST_TIMEOUT_MS));
   }
 
   /**
@@ -215,7 +213,7 @@ export class HttpClient {
 
     const response = await fetchOnce(url, opts.path, init);
     // SECURITY: Cap response size to prevent memory exhaustion.
-    const text = await readCappedText(response);
+    const text = await readCappedText(response, REQUEST_TIMEOUT_MS);
 
     // Raw-text mode: return the verbatim body (e.g. record content is
     // text/plain). Must come BEFORE JSON parsing so content is never

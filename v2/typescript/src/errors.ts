@@ -63,14 +63,19 @@ export class AnhurError extends Error {
    * writes — idempotency is the caller's decision. See SDK_ERROR_CONTRACT.md. */
   readonly retryable: boolean;
 
-  constructor(message: string, statusCode?: number, kind?: AnhurErrorKind) {
+  /**
+   * @param retryable - Override for the kind's default. Only for a failure
+   *   whose kind is retryable in general but NOT in this case (a 500
+   *   `content_integrity` is `server` and permanent). Omit it everywhere else.
+   */
+  constructor(message: string, statusCode?: number, kind?: AnhurErrorKind, retryable?: boolean) {
     const resolvedKind = kind ?? kindForStatus(statusCode);
     // A message is never empty: an unexplained failure is unactionable.
     super(message || defaultMessageFor(resolvedKind, statusCode));
     this.name = "AnhurError";
     this.statusCode = statusCode;
     this.kind = resolvedKind;
-    this.retryable = RETRYABLE_KINDS.has(resolvedKind);
+    this.retryable = retryable ?? RETRYABLE_KINDS.has(resolvedKind);
   }
 }
 
@@ -109,6 +114,54 @@ export class AnhurQueryError extends AnhurError {
   constructor(message: string, statusCode?: number, kind?: AnhurErrorKind) {
     super(message, statusCode, kind);
     this.name = "AnhurQueryError";
+  }
+}
+
+/**
+ * The ONE error a local argument refusal becomes: `AnhurQueryError`, HTTP 400,
+ * kind `invalid_request`, not retryable — no request was sent.
+ *
+ * Junior Tip [why a helper and not `new Error(...)`, 2026-12-13, S7 F03]: a
+ * plain `Error` has no `kind`, so a caller's `catch (e) { if (e instanceof
+ * AnhurError) ... }` let it fall through and be swallowed or rethrown as
+ * "unknown"; a bare `AnhurError` with no status classified as `transport`, which
+ * is RETRYABLE, so a retry loop replayed a call that can never succeed. The 400
+ * makes a local refusal look exactly like the server's own 400 for the same
+ * mistake (Go `*APIError` clientSide 400, Python `AnhurQueryError(400)`).
+ *
+ * @param message - What to fix, naming the method and argument. Never a secret.
+ */
+export function invalidArgumentError(message: string): AnhurQueryError {
+  return new AnhurQueryError(message, 400);
+}
+
+/**
+ * A 500 whose JSON body says `"error": "content_integrity"`: the stored
+ * content failed its integrity check (`GET /records/{id}/content`).
+ *
+ * Kind `server`, status 500, but `retryable` is FALSE and `code` is
+ * `"content_integrity"` — the one exception to "status >= 500 is retryable"
+ * (SDK_ERROR_CONTRACT.md, 2026-12-13 amendment). Parity: Go `ErrContentIntegrity`
+ * / `APIError.Code`, Python `.code`.
+ *
+ * Junior Tip [why permanent, 2026-12-13, S7 F01]: the bytes on disk do not
+ * match their checksum. Asking again reads the SAME bytes and fails the SAME
+ * way; a retry loop would spin forever on data that needs an operator, and a
+ * caller that treats it as a blip never learns the record is damaged.
+ */
+export class AnhurContentIntegrityError extends AnhurError {
+  static readonly CODE = "content_integrity";
+  readonly code = AnhurContentIntegrityError.CODE;
+
+  /** @param requestPath - Path WITHOUT the query string (no credentials). */
+  constructor(requestPath: string) {
+    super(
+      `Content failed integrity verification (HTTP 500): ${requestPath}`,
+      500,
+      "server",
+      false,
+    );
+    this.name = "AnhurContentIntegrityError";
   }
 }
 

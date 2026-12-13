@@ -1,16 +1,52 @@
 # TypeScript SDK Changelog
 
+## Unreleased
+
+### Added
+- Search option `acervoAsOf` (`"YYYY-MM-DD"`, wire key `acervo_as_of`, ADR-0049 §9): the day whose
+  L4 acervo rule applies; valid only with scope `public_library` / `library_all`, refused locally
+  otherwise (already on main after 4.2.0, commit 64f8a44).
+- L4 provenance fields `source_url`, `valid_from`, `valid_to` on `provenance_detail` (64f8a44).
+- Search options `asOf`, `since`, `until` (RFC3339) on `search`, `searchSession` and every search
+  wrapper, sent as `as_of` / `since` / `until` on `POST /api/v1/search`. `asOf` with
+  `since`/`until` is refused locally (S7 F05).
+- `AnhurContentIntegrityError`: a 500 `{"error":"content_integrity"}` is typed, kind `server`,
+  `statusCode` 500, `code` `"content_integrity"` and **`retryable: false`** — the one 5xx that is
+  permanent (S7 F01). Exported from the package root.
+
+### Changed
+- Every local argument refusal (empty query/text, no open session, record id <= 0, score out of
+  1..10, `update` with `score`, empty session uuid, chat upload without session/episodic id,
+  unknown `mode`, negative `semanticTimeoutMs`, `specializations`/`acervoAsOf` outside the acervo
+  scopes, bad `getAcervoPage` arguments, CR/LF in a header value, missing `apiKey`/`clientKey`) is
+  now `AnhurQueryError` with `statusCode: 400`, kind `invalid_request`, `retryable: false`. It was
+  a plain `Error` or an `AnhurError` with no status. Messages unchanged (S7 F03).
+- `createSession` answered without a `session_id` is `AnhurError` kind `server` (was `Error`).
+- The container tag is derived with `node:crypto` (SHA-256, synchronous): identical to Go/Python on
+  every runtime, including Node 18 without the global WebCrypto, where the old code fell back to a
+  DJB2 hash silently. The tag is known at construction (no `"mem-init"` placeholder) (S7 F10).
+- The 100 MB response cap is counted in bytes while streaming and the read stops at the cap; the
+  oversize error is kind `server` (was a status-less `transport`) (S7 F09).
+
+### Fixed
+- A response body that breaks after the headers (reset, request timeout mid-body) is
+  `AnhurConnectionError` kind `transport` / `timeout` on every read path (JSON, text, bytes,
+  multipart, `ClientAPI`). A failed answer whose body breaks keeps its HTTP status (S7 F09).
+- `getSessionHistory` / `getSessionClusters` escape the session uuid into one path segment and
+  refuse an empty one (S7 F07). Doc: an unset `limit` returns the whole session.
+- `acervoAsOf.test.ts` now runs in `npm test` (S7 F11).
+
 ## 4.2.0 — 2026-12-06
 
 Default endpoint is now `https://db.anhur.io` (was `https://anhurdb.yoven.ai`; both answer the same
 data plane). `ANHUR_URL` / the `url` argument still override it.
 
 ### Added
-- Client export (`create_export`, `export_status`, `download_export` with Range resume, `wait_for_export`) on `ClientAPI`, edge format, and the server `Retry-After` on `AnhurClientAPIError`.
+- Client export (`createExport`, `exportStatus`, `downloadExport` with Range resume, `waitForExport`) on `ClientAPI`, edge format, and the server `Retry-After` as `AnhurClientAPIError.retryAfterSeconds`. (Corrected 2026-12-13: this entry first named the Python methods.)
 - `descend` search option over the memory pyramid (ADR-0041 F4), `SearchResult.path`, `SearchResponse.index`, `RetrievalMeta.descend_used`.
 - `document` memory type (ADR-0041 F1).
-- L4 acervo (ADR-0048): scopes `public_library` and `library_all`, `specializations` on search, `retrieval.refused_specializations`, `retrieval.acervo`, `provenance_detail`, `get_acervo_subscription`, batch-content with `public_library`, typed `acervo_read_only` refusal.
-- L4 page fields on the provenance (`page_start`, `page_end`, `has_page_image`, `page_prev`, `page_next`, `document_title`, `document_filename`) and a method to open one page (`get_acervo_page`, variants `webp`, `thumb`, `text`).
+- L4 acervo (ADR-0048): scopes `public_library` and `library_all`, `specializations` on search, `retrieval.refused_specializations`, `retrieval.acervo`, `provenance_detail`, `getAcervoSubscription`, batch-content with `public_library`, typed `acervo_read_only` refusal.
+- L4 page fields on the provenance (`page_start`, `page_end`, `has_page_image`, `page_prev`, `page_next`, `document_title`, `document_filename`) and a method to open one page (`getAcervoPage`, variants `webp`, `thumb`, `text`).
 
 ### Fixed
 - `X-Tenant-ID` bound is the composite store length, up to 133 characters (was 64).

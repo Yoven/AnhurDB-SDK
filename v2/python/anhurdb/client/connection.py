@@ -101,7 +101,7 @@ class HTTPConnection(RequestExecutionMixin, MultipartUploadMixin):
             max_response_size: Maximum response body size in bytes (default: 100 MB).
 
         Raises:
-            ValueError: If api_key contains header-injection characters.
+            AnhurQueryError: 400 if api_key contains header-injection characters.
             AnhurQueryError: If tenant_id breaks the server's identifier rule
                 (invalid_request; CRLF and other injection characters included)."""
         # Validate inputs against injection / silent server-side rewriting.
@@ -112,6 +112,9 @@ class HTTPConnection(RequestExecutionMixin, MultipartUploadMixin):
         self.api_key = api_key
         self.tenant_id = tenant_id
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        # The caller's per-request budget in seconds, read by the impersonation
+        # refresh so a re-mint obeys the same budget as every other call.
+        self.request_timeout = timeout
         self._max_response_size = max_response_size
 
         # Auth/UA only on the session. Do NOT pin Content-Type here —

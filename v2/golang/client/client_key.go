@@ -71,7 +71,9 @@ func (api *ClientAPI) send(ctx context.Context, method, path string, requestBody
 
 	responseBody, readError := io.ReadAll(io.LimitReader(httpResponse.Body, maxResponseSize+1))
 	if readError != nil {
-		return nil, fmt.Errorf("reading response body: %w", readError)
+		// F09 (2026-12-13): a body that breaks off after the headers is "no usable
+		// answer", typed exactly like a failed dial (see handleResponse).
+		return nil, newTransportError(method+" "+path, readError)
 	}
 	if int64(len(responseBody)) > maxResponseSize {
 		return nil, fmt.Errorf("response exceeds maximum size (%d MB)", maxResponseSize/(1024*1024))

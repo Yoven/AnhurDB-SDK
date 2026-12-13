@@ -16,7 +16,7 @@ from urllib.parse import quote
 from .connection import HTTPConnection
 from .acervo_scopes import SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY
 from .search import HybridSearchMixin
-from .exceptions import AnhurError
+from .exceptions import AnhurQueryError
 from ..models import AcervoPage, AcervoSubscription, SearchResult
 
 #: Page variants the server serves; ``webp`` is its default.
@@ -76,25 +76,25 @@ class AcervoMixin(HybridSearchMixin):
         existence oracle), so an ``AnhurQueryError`` 404 here is never worth retrying.
 
         Raises:
-            AnhurError: ``INVALID_PARAM`` (invalid_request) for an empty ``doc_key``,
+            AnhurQueryError: 400 ``INVALID_PARAM`` (invalid_request) for an empty ``doc_key``,
                 ``page_number < 1`` or an unknown ``variant`` — no request is sent.
         """
         if not isinstance(doc_key, str) or not doc_key.strip():
-            raise AnhurError(
+            raise AnhurQueryError(
                 "INVALID_PARAM: 'doc_key' must not be empty",
-                kind=AnhurError.KIND_INVALID_REQUEST,
+                status_code=400,
             )
         if isinstance(page_number, bool) or not isinstance(page_number, int) or page_number < 1:
-            raise AnhurError(
+            raise AnhurQueryError(
                 f"INVALID_PARAM: 'page_number' must be an integer >= 1 (pages are 1-based), "
                 f"got {page_number!r}",
-                kind=AnhurError.KIND_INVALID_REQUEST,
+                status_code=400,
             )
         if variant not in ACERVO_PAGE_VARIANTS:
-            raise AnhurError(
+            raise AnhurQueryError(
                 f"INVALID_PARAM: 'variant' must be one of {list(ACERVO_PAGE_VARIANTS)}, "
                 f"got {variant!r}",
-                kind=AnhurError.KIND_INVALID_REQUEST,
+                status_code=400,
             )
         # safe="": a "/" inside a URL doc_key must stay in ONE path segment (%2F).
         path = f"/api/v1/acervo/pages/{quote(doc_key, safe='')}/{page_number}"

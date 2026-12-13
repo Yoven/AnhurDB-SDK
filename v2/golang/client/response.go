@@ -28,9 +28,15 @@ func (c *HTTPConnection) handleResponse(resp *http.Response, requestPath string)
 
 	// SECURITY: Cap response body to prevent memory exhaustion.
 	limitedReader := io.LimitReader(resp.Body, maxResponseSize+1)
-	body, err := io.ReadAll(limitedReader)
-	if err != nil {
-		return nil, fmt.Errorf("reading response body: %w", err)
+	body, readErr := io.ReadAll(limitedReader)
+	if readErr != nil {
+		// Junior Tip [a broken body is "no usable answer", F09 2026-12-13]: the
+		// headers arrived, then the connection reset or the deadline fired
+		// mid-body. The caller cannot use half a body any more than no body, so
+		// this is the same *TransportError as a failed dial: kind timeout for a
+		// deadline/stall, kind transport for a reset or a caller cancellation.
+		// It used to be a bare fmt.Errorf with no Kind and no Retryable.
+		return nil, newTransportError(responseOperation(resp, requestPath), readErr)
 	}
 	if int64(len(body)) > maxResponseSize {
 		return nil, fmt.Errorf("response exceeds maximum size (%d MB)",
@@ -92,8 +98,24 @@ func (c *HTTPConnection) handleResponse(resp *http.Response, requestPath string)
 		if len(truncated) > 500 {
 			truncated = truncated[:500]
 		}
+		// The one permanent 5xx (content_integrity.go): same *APIError shape,
+		// Code set, Retryable() false.
+		if integrityErr := contentIntegrityFromResponse(resp.StatusCode, body, truncated); integrityErr != nil {
+			return nil, integrityErr
+		}
 		return nil, &APIError{StatusCode: resp.StatusCode, Body: truncated}
 	default:
 		return nil, &APIError{StatusCode: resp.StatusCode, Body: string(body)}
 	}
+}
+
+// responseOperation is the "<METHOD> <path>" label a body-read failure carries,
+// the same label the dial failure of that request would carry. The method comes
+// from the request http.Client attached to the response; the path is the API
+// path without base URL or query (SECURITY: never the URL).
+func responseOperation(resp *http.Response, requestPath string) string {
+	if resp.Request == nil {
+		return requestPath
+	}
+	return resp.Request.Method + " " + requestPath
 }

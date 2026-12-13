@@ -1,5 +1,51 @@
 # Python SDK Changelog
 
+## Unreleased
+
+Not yet tagged; the version stays 4.2.0 until a release is cut.
+
+### Added (on `main` since 4.2.0)
+- `acervo_as_of` search option (ADR-0049 §9): the L4 rule DAY (`YYYY-MM-DD`), valid only with
+  `public_library` / `library_all`, refused locally otherwise.
+- L4 provenance carries `source_url`, `valid_from` and `valid_to` (`AcervoProvenance`, i.e. `hit.provenance_detail`).
+- `as_of`, `since`, `until` on `search()` / `search_with_retrieval()` and every wrapper that
+  forwards to them (`search_session`, `recall`, the scope sugar): RFC3339 instants sent as the
+  body keys of the same names. `as_of` with `since`/`until` is refused locally (S7 F05).
+- `AnhurContentIntegrityError` and `AnhurError.code` (the server's `body.error`, or `None`).
+
+### Changed — local refusals are the contract's 400 query error (S7 F03)
+- Every argument refused before a request now raises `AnhurQueryError` with `status_code=400`,
+  kind `invalid_request`, `retryable=False`, message `INVALID_PARAM: <method>: ...`. Was
+  `ValueError` (`Memory(api_key="")`, a CRLF key, `add`/`create`/`update`/`set_score`/
+  `get_grounding`/`profile`/`upload_file` guards, "no registered session", `ClientAPI("")`,
+  `from_client_key`), a status-less `AnhurError` (kind transport, **retryable**:
+  `create_in_session`, `link_consolidated`, `append_main_ids`, `append_related_ids`, the
+  `mode`/`semantic_timeout_ms`/`specializations`/`acervo_as_of`/acervo-page refusals) or a
+  retryable `AnhurConnectionError` (a call made without `async with` / `connect()`).
+  The class is `AnhurInvalidArgumentError`, a subclass of BOTH `AnhurQueryError` and `ValueError`,
+  so `except ValueError`, `except AnhurQueryError` and `except AnhurError` all keep working.
+- `search("")` is refused locally, as Go and TypeScript already did.
+- `get_session_history(uuid)` without `limit`/`offset` sends neither and reads the WHOLE session,
+  as Go and TypeScript do (it sent `limit=50`, silently truncating — REST has no total). The
+  return is `{records, count}`; the old docstring named gRPC fields (S7 F08).
+- `manifest_global()` without `limit` sends none (server default 100; it sent 50). `offset` is
+  sent only when > 0, as in Go (S7 F22).
+
+### Fixed
+- A 500 `{"error":"content_integrity"}` is `AnhurContentIntegrityError` (kind `server`,
+  **not retryable**, `code == "content_integrity"`); it was a retryable generic 500 (S7 F01).
+- Session uuids are percent-escaped in `/sessions/{uuid}/history`, `/clusters`, `/chats/{uuid}`
+  and `/chats/{uuid}/manifest`; an empty uuid is refused locally (S7 F07).
+- `QueryExecutor.execute_query` returns `[]` for `{"records": null}` (it returned `None`; S7 F14).
+- `Memory.from_client_key` mints through the client-key transport: a refusal is
+  `AnhurClientAPIError` with its status and code (a 401 was a retryable status-less
+  `AnhurError`), a timeout or network failure is `AnhurConnectionError`, a non-JSON answer is
+  `AnhurClientAPIResponseError`, and the mint and every refresh use the caller's `timeout`
+  (it was hardcoded to 30 s) (S7 F15).
+- An oversized response body is kind `server` (it read as kind `transport`) (S7 F09). Body
+  stalls/resets after the headers were already typed timeout/transport errors; now tested.
+- `asyncio.CancelledError` propagates untouched from every call (verified and tested; S7 F02).
+
 ## 4.2.0 — 2026-12-06
 
 Default endpoint is now `https://db.anhur.io` (was `https://anhurdb.yoven.ai`; both answer the same

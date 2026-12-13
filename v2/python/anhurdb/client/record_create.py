@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from .connection import HTTPConnection
 from .container_tag import _build_metadata_json
-from .exceptions import AnhurError
+from .local_refusals import invalid_argument
 from .write_receipt import _add_result_from_record
 from ..models import AddResult, CreateRequest, MemoryType
 
@@ -82,17 +82,20 @@ class RecordCreateMixin:
             (the direct ``/records`` door, never the extraction pipeline).
 
         Raises:
-            ValueError: If ``session_id`` or ``content`` is empty.
+            AnhurQueryError: 400 (nothing sent) if ``session_id`` or
+                ``content`` is empty.
             AnhurQueryError: HTTP 422 when the anchor does not exist. Never
                 fabricate a synthetic anchor client-side — 422 stays 422."""
         resolved_session_id = (session_id or "").strip()
+        # Local refusals are the contract's 400 query error (S7 F03, 2026-12-13).
         if not resolved_session_id:
-            raise ValueError(
+            raise invalid_argument(
+                "create",
                 "session_id is required — create a session first "
-                "(await create_session())"
+                "(await create_session())",
             )
         if not content:
-            raise ValueError("content cannot be empty")
+            raise invalid_argument("create", "content cannot be empty")
 
         # Junior Tip [why the payload is still built through CreateRequest]:
         # the model owns the server's own defaults (weight seeding, the
@@ -172,7 +175,9 @@ class RecordCreateMixin:
             ``AddResult`` with ``session_id`` and ``records`` (the new
             episodic anchor); ``mode`` is ``"records"``."""
         if not session_uuid:
-            raise AnhurError("create_in_session: session_uuid is required")
+            # Was a bare AnhurError: no status, so kind transport and
+            # retryable=True for a call that can never succeed (S7 F03).
+            raise invalid_argument("create_in_session", "session_uuid is required")
         summary = text[:200] + "..." if len(text) > 200 else text
         payload: Dict[str, Any] = {
             "session_id": session_uuid,

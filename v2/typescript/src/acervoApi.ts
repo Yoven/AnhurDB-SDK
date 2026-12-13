@@ -12,7 +12,7 @@
  */
 
 import type { AcervoPage, AcervoPageVariant, AcervoSubscription } from "./acervoTypes.js";
-import { AnhurError } from "./errors.js";
+import { invalidArgumentError } from "./errors.js";
 import { SEARCH_SCOPE_LIBRARY_ALL, SEARCH_SCOPE_PUBLIC_LIBRARY } from "./acervoScopes.js";
 import { MemorySearchApi } from "./search.js";
 import type { SearchResult } from "./searchResults.js";
@@ -73,7 +73,7 @@ export abstract class MemoryAcervoApi extends MemorySearchApi {
    * tenant, a bad parameter and a missing page with the SAME 404 (no existence oracle), so the
    * `not_found` error is never worth retrying.
    *
-   * @throws {AnhurError} `INVALID_PARAM` (invalid_request) for an empty `docKey`,
+   * @throws {AnhurQueryError} `INVALID_PARAM` (HTTP 400, invalid_request; S7 F03) for an empty `docKey`,
    *   `pageNumber < 1` or an unknown `variant` — no request is sent.
    */
   async getAcervoPage(
@@ -81,19 +81,15 @@ export abstract class MemoryAcervoApi extends MemorySearchApi {
     pageNumber: number,
     variant: AcervoPageVariant = "webp"): Promise<AcervoPage> {
     if (typeof docKey !== "string" || docKey.trim() === "") {
-      throw new AnhurError("INVALID_PARAM: 'docKey' must not be empty", undefined, "invalid_request");
+      throw invalidArgumentError("INVALID_PARAM: 'docKey' must not be empty");
     }
     if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new AnhurError(
-        `INVALID_PARAM: 'pageNumber' must be an integer >= 1 (pages are 1-based), got ${String(pageNumber)}`,
-        undefined,
-        "invalid_request");
+      throw invalidArgumentError(
+        `INVALID_PARAM: 'pageNumber' must be an integer >= 1 (pages are 1-based), got ${String(pageNumber)}`);
     }
     if (variant !== "webp" && variant !== "thumb" && variant !== "text") {
-      throw new AnhurError(
-        `INVALID_PARAM: 'variant' must be "webp", "thumb" or "text", got ${JSON.stringify(variant)}`,
-        undefined,
-        "invalid_request");
+      throw invalidArgumentError(
+        `INVALID_PARAM: 'variant' must be "webp", "thumb" or "text", got ${JSON.stringify(variant)}`);
     }
     await this.searchTagReady;
     // encodeURIComponent: a "/" inside a URL docKey must stay in ONE path segment (%2F).

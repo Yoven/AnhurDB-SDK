@@ -16,6 +16,7 @@
 
 import { MemoryManifestApi } from "./manifestApi.js";
 import type { BatchUpdateResult, WalkResult, WalkSemanticOptions } from "./types.js";
+import { invalidArgumentError } from "./errors.js";
 
 /**
  * Base64-encode a raw byte vector for a wire `vector` field.
@@ -134,7 +135,7 @@ export abstract class MemoryGraphApi extends MemoryManifestApi {
     recordId: number,
     mainIds: number[]): Promise<Record<string, unknown>> {
     if (recordId <= 0) {
-      throw new Error("appendMainIds: recordId must be > 0");
+      throw invalidArgumentError("appendMainIds: recordId must be > 0");
     }
     if (mainIds.length === 0) return {};
     return this.searchTransport.patch<Record<string, unknown>>(
@@ -173,7 +174,7 @@ export abstract class MemoryGraphApi extends MemoryManifestApi {
     recordId: number,
     relatedIds: number[]): Promise<Record<string, unknown>> {
     if (recordId <= 0) {
-      throw new Error("appendRelatedIds: recordId must be > 0");
+      throw invalidArgumentError("appendRelatedIds: recordId must be > 0");
     }
     if (relatedIds.length === 0) return {};
     return this.searchTransport.patch<Record<string, unknown>>(
@@ -196,7 +197,7 @@ export abstract class MemoryGraphApi extends MemoryManifestApi {
     consolidateId: number): Promise<Record<string, unknown>> {
     if (ids.length === 0) return {};
     if (consolidateId <= 0) {
-      throw new Error("linkConsolidated: consolidateId must be > 0");
+      throw invalidArgumentError("linkConsolidated: consolidateId must be > 0");
     }
     return this.searchTransport.patch<Record<string, unknown>>(
       "/api/v1/records/consolidate-ids",

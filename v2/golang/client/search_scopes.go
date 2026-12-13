@@ -106,7 +106,7 @@ func (m *Memory) SearchByType(ctx context.Context, memType string, sessions []st
 		return nil, ErrEmptyAPIKey
 	}
 	if memType == "" {
-		return nil, ErrEmptyInput
+		return nil, newEmptyInputError("SearchByType", "memType")
 	}
 
 	resolvedSessions, sessionsErr := normalizeSessionFilter(sessions)
@@ -171,7 +171,7 @@ func (m *Memory) SmartSearch(ctx context.Context, query string, sessions []strin
 		return nil, ErrEmptyAPIKey
 	}
 	if query == "" {
-		return nil, ErrEmptyInput
+		return nil, newEmptyInputError("SmartSearch", "query")
 	}
 
 	resolvedSessions, sessionsErr := normalizeSessionFilter(sessions)

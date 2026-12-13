@@ -108,7 +108,7 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 		return nil, ErrEmptyAPIKey
 	}
 	if query == "" {
-		return nil, ErrEmptyInput
+		return nil, newEmptyInputError("Search", "query")
 	}
 
 	resolvedSessions, sessionsErr := normalizeSessionFilter(sessions)
@@ -198,6 +198,11 @@ func (m *Memory) runSearch(ctx context.Context, query string, sessions []string,
 	if cfg.acervoAsOf != "" {
 		payload["acervo_as_of"] = cfg.acervoAsOf
 	}
+	// F05 (2026-12-13): the store-leg bi-temporal window — see search_temporal.go.
+	if temporalErr := validateSearchTemporalWindow(cfg); temporalErr != nil {
+		return nil, temporalErr
+	}
+	applySearchTemporalFilters(payload, cfg)
 
 	respBytes, err := m.conn.PostRead(ctx, "/api/v1/search", payload)
 	if err != nil {

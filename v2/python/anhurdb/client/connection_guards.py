@@ -95,13 +95,19 @@ def validate_header_value(value: str, name: str) -> None:
         name:  Human-readable field name for error messages.
 
     Raises:
-        ValueError: If the value contains unsafe characters."""
+        AnhurQueryError: 400 (invalid_request, not retryable) if the value
+            contains unsafe characters. Junior Tip [was ValueError until
+            2026-12-13 — S7 F03]: a constructor refusal is a local refusal like
+            any other, and the tenant id beside it was already typed this way;
+            two error classes for "your credential string is malformed" made
+            callers write two ``except`` blocks."""
     if not value:
         return
     if not _HEADER_SAFE.match(value):
-        raise ValueError(
-            f"{name} contains invalid characters for HTTP header. "
-            f"Only printable ASCII (0x20-0x7E) is allowed."
+        raise AnhurQueryError(
+            f"INVALID_PARAM: {name} contains invalid characters for an HTTP header; "
+            "only printable ASCII (0x20-0x7E) is allowed",
+            status_code=400,
         )
 
 
@@ -139,6 +145,11 @@ async def read_capped_body(response: Any, max_response_size: int) -> bytes:
             return bytes(received_body)
         received_body.extend(body_chunk)
         if len(received_body) > max_response_size:
+            # Junior Tip [kind server, not transport — S7 F09, 2026-12-13]: with
+            # no status this used to classify as kind ``transport`` ("could not
+            # reach AnhurDB"), which is false: the server answered, with more
+            # than the SDK will hold. Go and TypeScript call it a server fault.
             raise AnhurError(
-                f"Response exceeds maximum size ({max_response_size // (1024*1024)} MB)"
+                f"Response exceeds maximum size ({max_response_size // (1024*1024)} MB)",
+                kind=AnhurError.KIND_SERVER,
             )

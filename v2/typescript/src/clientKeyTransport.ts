@@ -19,8 +19,9 @@
  * would repeat a non-idempotent mint the caller cannot see.
  */
 
-import { AnhurConnectionError, AnhurError } from "./errors.js";
-import { MAX_RESPONSE_SIZE } from "./clientResponse.js";
+import { AnhurConnectionError, invalidArgumentError } from "./errors.js";
+import { readErrorBodyExcerpt } from "./clientResponse.js";
+import { readBodyText } from "./clientBody.js";
 import { validateHeaderValue } from "./clientHeaders.js";
 import { USER_AGENT } from "./version.js";
 import { DEFAULT_CLOUD_URL } from "./memory.js";
@@ -39,7 +40,8 @@ export class ClientKeyTransport {
   protected readonly timeoutMs: number;
 
   constructor(options: ClientAPIOptions) {
-    if (!options?.clientKey) throw new Error("clientKey is required.");
+    // S7 F03: a local refusal is the contract's 400 query error, not a plain Error.
+    if (!options?.clientKey) throw invalidArgumentError("clientKey is required.");
     validateHeaderValue(options.clientKey, "clientKey");
     this.clientKey = options.clientKey;
     this.baseUrl = (options.url ?? DEFAULT_CLOUD_URL).replace(/\/+$/, "");
@@ -78,15 +80,19 @@ export class ClientKeyTransport {
       const message = err instanceof Error ? err.message : String(err);
       throw new AnhurConnectionError(`Failed to connect to AnhurDB: ${message}`);
     }
-    const bodyText = await response.text();
-    if (bodyText.length > MAX_RESPONSE_SIZE) {
-      throw new AnhurError(`Response exceeds maximum size (${MAX_RESPONSE_SIZE / (1024 * 1024)} MB)`);
-    }
+    // Junior Tip [two body reads, two failure rules, 2026-12-13, S7 F09]: a
+    // FAILED answer's body is only detail, so a read that breaks mid-body must
+    // not replace the real status with a stream error (readErrorBodyExcerpt
+    // never throws). A SUCCESSFUL answer's body IS the result, so a broken read
+    // there is the typed timeout/transport error from readBodyText, under the
+    // 100 MB byte cap — never the raw `TypeError: terminated` it used to be.
     if (!response.ok) {
       throw AnhurClientAPIError.fromBody(
-        response.status, method, path, bodyText, parseRetryAfter(response.headers.get("Retry-After")),
+        response.status, method, path, await readErrorBodyExcerpt(response),
+        parseRetryAfter(response.headers.get("Retry-After")),
       );
     }
+    const bodyText = await readBodyText(response, { timeoutMs: this.timeoutMs });
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(bodyText);

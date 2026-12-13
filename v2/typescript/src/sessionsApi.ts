@@ -18,6 +18,7 @@ import { MemoryEntitiesApi } from "./entitiesApi.js";
 import { mintSessionUuid, type MemoryIdentity } from "./memoryIdentity.js";
 import { fetchAllSessionStats } from "./sessionStats.js";
 import type { CreateSessionOptions, SessionStats } from "./types.js";
+import { AnhurError, invalidArgumentError } from "./errors.js";
 
 /** Session surface of `Memory`. Mutates only the identity it is handed. */
 export abstract class MemorySessionsApi extends MemoryEntitiesApi {
@@ -56,7 +57,9 @@ export abstract class MemorySessionsApi extends MemoryEntitiesApi {
 
     const registeredSessionId = data.session_id ?? sessionIdToRegister;
     if (!registeredSessionId) {
-      throw new Error("createSession: server returned empty session_id");
+      // Not the caller's mistake: the SERVER answered without an id. Kind
+      // `server` (S7 F03), never the 400 a local argument refusal is.
+      throw new AnhurError("createSession: server returned empty session_id", undefined, "server");
     }
     this.memoryIdentity.sessionUuid = registeredSessionId;
     this.memoryIdentity.sessionRegistered = true;
@@ -111,9 +114,14 @@ export abstract class MemorySessionsApi extends MemoryEntitiesApi {
    * Returns actual message content, unlike `listSessions` which
    * returns metadata only.
    *
-   * @param sessionUuid - The session UUID.
-   * @param limit       - Max records per page (default 50).
-   * @param offset      - Pagination offset (default 0).
+   * REST answers `{ records, count }` and has no `total`/`has_more`, so an
+   * unset `limit` (the default) is deliberate: the server then returns the
+   * WHOLE session (Go sends 0/0 for the same meaning).
+   *
+   * @param sessionUuid - The session UUID (required; escaped into the path).
+   * @param limit       - Max records per page; omitted = the whole session.
+   * @param offset      - Pagination offset; omitted = 0.
+   * @throws {AnhurQueryError} HTTP 400, before any request, for an empty uuid.
    */
   async getSessionHistory(
     sessionUuid: string,
@@ -124,19 +132,20 @@ export abstract class MemorySessionsApi extends MemoryEntitiesApi {
     if (offset !== undefined) params.offset = String(offset);
 
     return this.searchTransport.get(
-      `/api/v1/sessions/${sessionUuid}/history`,
+      `/api/v1/sessions/${sessionPathSegment("getSessionHistory", sessionUuid)}/history`,
       Object.keys(params).length > 0 ? params : undefined);
   }
 
   /**
    * Get mathematically clustered topological groups for a session.
    *
-   * @param sessionUuid - The session UUID.
+   * @param sessionUuid - The session UUID (required; escaped into the path).
+   * @throws {AnhurQueryError} HTTP 400, before any request, for an empty uuid.
    */
   async getSessionClusters(
     sessionUuid: string): Promise<unknown> {
     return this.searchTransport.get(
-      `/api/v1/sessions/${sessionUuid}/clusters`,
+      `/api/v1/sessions/${sessionPathSegment("getSessionClusters", sessionUuid)}/clusters`,
       undefined);
   }
 
@@ -150,10 +159,28 @@ export abstract class MemorySessionsApi extends MemoryEntitiesApi {
       return trimmedExplicit;
     }
     if (!this.memoryIdentity.sessionRegistered || !this.memoryIdentity.sessionUuid) {
-      throw new Error(
+      // S7 F03: a local refusal is the contract's 400 query error, not a plain Error.
+      throw invalidArgumentError(
         "session_id is required — create a session first (POST /api/v1/sessions)",
       );
     }
     return this.memoryIdentity.sessionUuid;
   }
+}
+
+/**
+ * One session uuid as ONE escaped path segment, or a local 400 when it is empty.
+ *
+ * Junior Tip [why escape a uuid, 2026-12-13, S7 F07]: a session id is a
+ * caller-chosen string (`createSession({ sessionId })`). Interpolated raw, a
+ * `/` in it moves the request to another route and a `?` or `#` cuts the path
+ * and smuggles a query string — the server then answers for a DIFFERENT
+ * resource than the one named. The sibling `manifestSession`/`listChat`
+ * already used `encodeURIComponent`; history and clusters did not.
+ */
+function sessionPathSegment(method: string, sessionUuid: string): string {
+  if (!sessionUuid) {
+    throw invalidArgumentError(`${method}: sessionUuid is required`);
+  }
+  return encodeURIComponent(sessionUuid);
 }

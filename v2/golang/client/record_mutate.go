@@ -53,7 +53,7 @@ func (m *Memory) Update(ctx context.Context, recordID int64, updates map[string]
 		return ErrEmptyAPIKey
 	}
 	if _, hasScore := updates["score"]; hasScore {
-		return fmt.Errorf("Update: cannot change score — PATCH /api/v1/records/{id} has no score " +
+		return newValidationError("INVALID_PARAM: Update: cannot change score — PATCH /api/v1/records/{id} has no score " +
 			"field and drops the key while answering 200; use SetScore(ctx, recordID, score)")
 	}
 	scope, scopeErr := resolveByIDScope("Update", opts)
@@ -86,7 +86,7 @@ func (m *Memory) SetScore(ctx context.Context, recordID int64, score int) error 
 		return ErrEmptyAPIKey
 	}
 	if score < 1 || score > 10 {
-		return fmt.Errorf("SetScore: score must be between 1 and 10, got %d", score)
+		return newValidationError("INVALID_PARAM: SetScore: score must be between 1 and 10, got %d", score)
 	}
 	payload := map[string]interface{}{
 		"ids":   []int64{recordID},

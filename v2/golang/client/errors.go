@@ -1,10 +1,8 @@
 package client
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"net"
 )
 
 var (
@@ -27,11 +25,23 @@ var (
 	// ErrNotFound is returned when the requested resource does not exist (404).
 	ErrNotFound = errors.New("resource not found")
 
-	// ErrEmptyInput is returned when a required input parameter is empty.
+	// ErrEmptyInput is matched (errors.Is) by every local refusal of an empty
+	// required text argument (query, content, type). The concrete error is a
+	// client-side *APIError (400, invalid_request) naming the method and the
+	// argument; never compare with ==.
 	ErrEmptyInput = errors.New("input cannot be empty")
 
-	// ErrEmptyAPIKey is returned when the API key is not provided.
-	ErrEmptyAPIKey = errors.New("api_key is required")
+	// ErrEmptyAPIKey is returned by every call on a Memory/ClientAPI built
+	// without a usable API key. It is ONE comparable value (== and errors.Is
+	// both work) and a client-side *APIError: 400, invalid_request, not
+	// retryable.
+	//
+	// Junior Tip [why a typed sentinel, 2026-12-13]: it used to be a bare
+	// errors.New, so a caller's "is retrying worth it?" branch found no Kind and
+	// no Retryable and fell into its default — a missing key looked transient.
+	// Keeping it a single pointer value (not a new error per call) preserves
+	// every existing `err == ErrEmptyAPIKey` check. Treat it as read-only.
+	ErrEmptyAPIKey error = &APIError{StatusCode: 400, Body: "api_key is required", clientSide: true}
 
 	// ErrUnsupportedOption is returned when a caller passes a ReadOption to a
 	// method whose endpoint does not parse the parameter that option carries.
@@ -67,6 +77,16 @@ func (e *UnsupportedOptionError) Error() string {
 
 // Unwrap lets errors.Is(err, ErrUnsupportedOption) match every instance.
 func (e *UnsupportedOptionError) Unwrap() error { return ErrUnsupportedOption }
+
+// Kind is invalid_request: the call was refused before any request left, for a
+// reason the caller must fix in code (F03, 2026-12-13).
+func (e *UnsupportedOptionError) Kind() ErrorKind { return KindInvalidRequest }
+
+// Retryable is false: the same options are refused on every call.
+func (e *UnsupportedOptionError) Retryable() bool { return false }
+
+// StatusCode is 400, the status the contract assigns to a local refusal.
+func (e *UnsupportedOptionError) StatusCode() int { return 400 }
 
 // NotFoundError is the HTTP 404 answer: the route or the resource does not
 // exist. Path is the API path that was requested (no base URL, no query).
@@ -106,10 +126,16 @@ func (notFoundErr *NotFoundError) Retryable() bool { return false }
 type APIError struct {
 	StatusCode int
 	Body       string
+	// Code is the server's machine code when the SDK recognised one that changes
+	// the classification (today only ContentIntegrityCode); "" otherwise.
+	Code string
 	// clientSide marks an error the SDK raised BEFORE any request left the
 	// process, for a rule the server would also have enforced. See
 	// newValidationError for why it exists and what it changes.
 	clientSide bool
+	// sentinel is the package sentinel this refusal also matches through
+	// errors.Is (today only ErrEmptyInput); nil for every other *APIError.
+	sentinel error
 }
 
 func (e *APIError) Error() string {
@@ -143,6 +169,15 @@ func newValidationError(format string, args ...interface{}) *APIError {
 		Body:       fmt.Sprintf(format, args...),
 		clientSide: true,
 	}
+}
+
+// newEmptyInputError is the local refusal of an empty required text argument:
+// "INVALID_PARAM: <Method>: <argument> must not be empty", 400, and still
+// errors.Is(err, ErrEmptyInput) for callers that branched on the old sentinel.
+func newEmptyInputError(method, argument string) *APIError {
+	refusal := newValidationError("INVALID_PARAM: %s: %s must not be empty", method, argument)
+	refusal.sentinel = ErrEmptyInput
+	return refusal
 }
 
 // ── Error classification (parity with the Python/TypeScript SDKs) ───────────
@@ -210,60 +245,25 @@ func KindFor(statusCode int) ErrorKind {
 func (e *APIError) Kind() ErrorKind { return KindFor(e.StatusCode) }
 
 // Retryable reports whether this error is worth retrying.
-func (e *APIError) Retryable() bool { return e.Kind().Retryable() }
-
-// TransportError is returned when the request never produced an HTTP response:
-// a timeout, a cancelled context, or a connection failure.
 //
-// Junior Tip [the trap this closes]: Go's analogue of the Python defect is
-// letting context.DeadlineExceeded bubble up bare. It carries no status and its
-// message says nothing about AnhurDB, so a caller cannot tell "the server
-// rejected me" from "I never reached the server". Always wrap.
-type TransportError struct {
-	Op   string // e.g. "POST /api/v1/search"
-	kind ErrorKind
-	err  error
+// Junior Tip [the one 5xx that is permanent, F01 2026-12-13]: "status >= 500 is
+// retryable" holds because a 5xx usually means the server tripped and may
+// recover. A content_integrity 500 means the stored bytes failed authenticated
+// decryption: the same bytes fail the same way on every read, so the contract
+// carves it out. See content_integrity.go.
+func (e *APIError) Retryable() bool {
+	if e.Code == ContentIntegrityCode {
+		return false
+	}
+	return e.Kind().Retryable()
 }
 
-func (e *TransportError) Error() string {
-	if e.kind == KindTimeout {
-		return fmt.Sprintf("%s: request timed out (the server may still have processed it)", e.Op)
-	}
-	return fmt.Sprintf("%s: could not reach AnhurDB", e.Op)
-}
+// Unwrap exposes the sentinel a local refusal also matches (ErrEmptyInput), so
+// errors.Is keeps working for callers written before the refusal was typed.
+func (e *APIError) Unwrap() error { return e.sentinel }
 
-// Unwrap exposes the underlying cause and, for KindTransport, the
-// ErrConnectionFail sentinel.
-//
-// Junior Tip [why a slice]: errors.Is(err, client.ErrConnectionFail) was the
-// documented check, but no code path ever returned that sentinel, so the
-// branch never fired. Returning both errors keeps errors.Is(err,
-// context.DeadlineExceeded) / net.Error checks on the cause working while
-// making the documented sentinel true. Timeouts are excluded on purpose: "may
-// have been processed" is not "could not connect".
-func (e *TransportError) Unwrap() []error {
-	if e.kind == KindTransport {
-		return []error{ErrConnectionFail, e.err}
-	}
-	return []error{e.err}
-}
-
-func (e *TransportError) Kind() ErrorKind { return e.kind }
-func (e *TransportError) Retryable() bool { return e.kind.Retryable() }
-
-// StatusCode is always 0: the request never reached the server.
-func (e *TransportError) StatusCode() int { return 0 }
-
-// newTransportError classifies a non-HTTP failure. Deadline and cancellation
-// become KindTimeout; everything else is KindTransport.
-//
-// SECURITY: never embed the URL — it carries the server address into logs.
-func newTransportError(op string, err error) *TransportError {
-	kind := KindTransport
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		kind = KindTimeout
-	} else if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-		kind = KindTimeout
-	}
-	return &TransportError{Op: op, kind: kind, err: err}
+// Is lets errors.Is(err, ErrContentIntegrity) match the integrity 500 without
+// a second error type: the classification lives in Code.
+func (e *APIError) Is(target error) bool {
+	return target == ErrContentIntegrity && e.Code == ContentIntegrityCode
 }

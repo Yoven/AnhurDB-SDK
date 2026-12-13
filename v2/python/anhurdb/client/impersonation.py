@@ -10,16 +10,21 @@ Split out of ``client/__init__.py`` in 4.0.0 (house 300-line cut). The
 concrete constructor; the token lifecycle it installs lives here.
 """
 
-import json
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Optional
 
+from .client_key import ClientAPI
+from .client_key_errors import AnhurClientAPIResponseError, RESPONSE_CODE_UNEXPECTED
+from .client_key_types import ImpersonatedKey
 from .connection import HTTPConnection
-from .exceptions import AnhurError
-from ..version import USER_AGENT
 
 # Impersonation refresh skew (seconds before expires_at).
 _IMPERSONATE_REFRESH_SKEW_SECONDS = 60
+
+#: The server caps a minted token at 24 h; ``from_client_key`` clamps into 1..this.
+_MAX_IMPERSONATION_SECONDS = 86400
+
+_IMPERSONATE_PATH = "/api/v1/client/impersonate"
 
 
 async def _impersonate_tenant(
@@ -28,44 +33,35 @@ async def _impersonate_tenant(
     client_key: str,
     tenant_id: str,
     expires_in: int = 3600,
-) -> Dict[str, Any]:
-    """Mint a short-lived tenant token via POST /api/v1/client/impersonate."""
-    import aiohttp
+    timeout: float = 30.0,
+) -> ImpersonatedKey:
+    """Mint a short-lived tenant token via ``POST /api/v1/client/impersonate``.
 
-    if expires_in < 1:
-        expires_in = 1
-    if expires_in > 86400:
-        expires_in = 86400
-    url = base_url.rstrip("/") + "/api/v1/client/impersonate"
-    headers = {
-        "X-API-Key": client_key,
-        "Content-Type": "application/json",
-        "User-Agent": USER_AGENT,
-    }
-    payload = {"tenant_id": tenant_id, "expires_in": expires_in}
-    timeout = aiohttp.ClientTimeout(total=30)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(url, json=payload, headers=headers, allow_redirects=False) as response:
-            body = await response.read()
-            if response.status >= 400:
-                detail = body.decode("utf-8", errors="replace")[:400]
-                raise AnhurError(
-                    f"impersonate failed HTTP {response.status}: {detail}"
-                )
-            parsed: Dict[str, Any] = json.loads(body.decode("utf-8"))
-            return parsed
+    Junior Tip [one mint path, not two — S7 F15, 2026-12-13]: this used to be a
+    hand-rolled aiohttp call with a hardcoded 30 s timeout that turned every
+    refusal into a bare ``AnhurError`` (no status, so kind ``transport`` and
+    ``retryable=True`` — a 401 looked like a network blip), let
+    ``asyncio.TimeoutError`` and ``aiohttp.ClientError`` escape untyped, and
+    raised ``json.JSONDecodeError`` on a non-JSON body. ``ClientAPI.impersonate``
+    already does this exact request through the client-key transport with the
+    error contract applied: non-2xx → ``AnhurClientAPIError`` (status and
+    ``code`` kept), no answer → ``AnhurConnectionError`` (timeout/transport),
+    an untrusted 2xx → ``AnhurClientAPIResponseError``. Reusing it is the fix.
 
-
-def _parse_expires_at(expires_raw: str) -> datetime:
-    """Parse the server's RFC3339 ``expires_at``; unparseable means "now".
-
-    Junior Tip [why "now" and not "far future"]: an expiry we cannot read is
-    treated as already expired, so the next request re-mints. Guessing a later
-    instant would keep sending a token the server may already refuse."""
-    try:
-        return datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
-    except ValueError:
-        return datetime.now(timezone.utc)
+    Raises:
+        AnhurClientAPIError | AnhurConnectionError | AnhurClientAPIResponseError
+        (see above); ``AnhurQueryError`` 400 for an empty key or tenant.
+    """
+    clamped_seconds = min(max(expires_in, 1), _MAX_IMPERSONATION_SECONDS)
+    async with ClientAPI(client_key, url=base_url, timeout=timeout) as client_api:
+        minted = await client_api.impersonate(tenant_id, ttl_seconds=clamped_seconds)
+    if not minted.api_key.startswith("anhur_"):
+        # Never install a credential of an unknown shape as the data-plane key.
+        raise AnhurClientAPIResponseError(
+            "POST", _IMPERSONATE_PATH, RESPONSE_CODE_UNEXPECTED,
+            '"api_key" does not look like an AnhurDB key', key_id=minted.key_id,
+        )
+    return minted
 
 
 class ImpersonationMixin:
@@ -94,12 +90,10 @@ class ImpersonationMixin:
             client_key=self._client_key,
             tenant_id=self._impersonate_tenant_id,
             expires_in=self._impersonate_expires_in,
+            timeout=self._connection.request_timeout,
         )
-        temp_key = minted.get("api_key") or ""
-        if not temp_key.startswith("anhur_"):
-            raise AnhurError("impersonate refresh missing api_key")
-        self._connection.set_api_key(temp_key)
-        self._impersonate_expires_at = _parse_expires_at(minted.get("expires_at") or "")
+        self._connection.set_api_key(minted.api_key)
+        self._impersonate_expires_at = minted.expires_at
 
 
-__all__ = ["ImpersonationMixin", "_impersonate_tenant", "_parse_expires_at"]
+__all__ = ["ImpersonationMixin", "_impersonate_tenant"]

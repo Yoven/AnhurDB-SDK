@@ -9,6 +9,7 @@ file was already past the 300-line house cut.
 from typing import Optional
 
 from .connection import HTTPConnection
+from .local_refusals import invalid_argument
 from ..models.profile import ProfileResult
 
 
@@ -63,7 +64,8 @@ class ProfileMixin:
         # ("tag: tag is required"), so an empty string is a bug we can catch
         # here instead of a round trip that always fails.
         if not target_tag:
-            raise ValueError(
+            raise invalid_argument(
+                "profile",
                 "container_tag cannot be empty — GET /api/v1/profile requires "
                 "a tag and answers HTTP 400 without one"
             )

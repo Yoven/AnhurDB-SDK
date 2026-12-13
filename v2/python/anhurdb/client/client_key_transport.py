@@ -26,7 +26,7 @@ import aiohttp
 
 from ..version import USER_AGENT
 from .connection_guards import MAX_RESPONSE_SIZE, read_capped_body, validate_header_value
-from .client_key_errors import AnhurClientAPIError, parse_retry_after, unexpected_response
+from .client_key_errors import AnhurClientAPIError, invalid_param, parse_retry_after, unexpected_response
 from .exceptions import AnhurConnectionError, AnhurError
 
 
@@ -35,7 +35,8 @@ class ClientKeyTransport:
 
     def __init__(self, client_key: str, url: str, timeout: float = 30.0):
         if not client_key:
-            raise ValueError("client_key is required.")
+            # A constructor refusal is the 400 local refusal (S7 F03, 2026-12-13).
+            raise invalid_param("client_key is required")
         validate_header_value(client_key, "client_key")
         self.base_url = url.rstrip("/")
         self._headers = {"X-API-Key": client_key, "User-Agent": USER_AGENT}
@@ -70,12 +71,15 @@ class ClientKeyTransport:
         Raises:
             AnhurClientAPIError: any non-2xx status (code = ``body.error``).
             AnhurClientAPIResponseError: a 2xx body that is not a JSON object.
-            AnhurConnectionError: no answer (timeout or transport failure)."""
+            AnhurConnectionError: no answer (timeout or transport failure),
+                including a body that stalls or resets after the headers.
+            AnhurQueryError: 400, nothing sent, when the session is not open."""
         session = self._session
         if session is None:
-            raise AnhurConnectionError(
-                "Connection not established. Use 'async with ClientAPI(...)' "
-                "or call 'await api.connect()' first."
+            # A usage error, never a retryable transport failure (S7 F03).
+            raise invalid_param(
+                "connection not established; use 'async with ClientAPI(...)' "
+                "or call 'await api.connect()' first"
             )
         try:
             async with session.request(

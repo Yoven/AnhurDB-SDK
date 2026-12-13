@@ -7,8 +7,16 @@ Public REST API reference for AnhurDB SDK users. All endpoints require the
 
 ```
 X-API-Key: your-api-key
-X-Tenant-ID: my-tenant     (optional, multi-tenant)
+X-Tenant-ID: my-tenant     (master key only — see below)
 ```
+
+`X-Tenant-ID` depends on the kind of key:
+
+- **Tenant key** (the usual SDK key): the tenant is encoded in the key itself and
+  the header is **ignored**. You do not need to send it.
+- **Master key**: the header is **required** on the data plane (`/api/v1/*`
+  except `/api/v1/health*`). Without it the server answers HTTP 400 naming the
+  missing tenant.
 
 ## Error envelope
 

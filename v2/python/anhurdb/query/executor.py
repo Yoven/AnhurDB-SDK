@@ -40,7 +40,13 @@ class QueryExecutor:
         # Send AST flat (not wrapped in {"query": ast}).
         response_data = await self.connection.post("/api/v1/query", json_data=ast)
 
-        if isinstance(response_data, dict) and "records" in response_data:
-            return response_data["records"]
+        # Junior Tip [null is the empty answer — S7 F14, 2026-12-13]: the server
+        # answers an empty result as {"records": null} (a nil Go slice). This
+        # returned that None to a caller typed List[...], who then crashed on
+        # iteration. Same coalescing as Memory.query (record_listing.py), Go
+        # and TypeScript.
+        if isinstance(response_data, dict):
+            records = response_data.get("records")
+            return records if isinstance(records, list) else []
 
         return response_data if isinstance(response_data, list) else []

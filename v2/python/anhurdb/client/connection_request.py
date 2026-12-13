@@ -9,9 +9,11 @@ path and nothing else. Everything that decides what an ANSWER MEANS lives here:
 401/403 is ``AnhurAuthRefusedError`` (an ``AnhurAuthError`` with the server's
 code), 409/415 are ``AnhurQueryError``, 429 is a retryable
 ``AnhurError``, a transport failure is ``AnhurConnectionError`` with the URL
-stripped out (the URL carries the server address and would end up in logs). One
-place to read when the question is "why did I get this exception?", split out of
-a ``connection.py`` that had reached 593 lines against a ~300-line cut.
+stripped out (the URL carries the server address and would end up in logs). Split out
+of a ``connection.py`` that had reached 593 lines against a ~300-line cut.
+Since 2026-12-13 the status ladder itself lives in ``response_errors.py``,
+shared with the multipart upload; this file keeps the round trip and the two
+no-answer outcomes (timeout, transport failure).
 
 Junior Tip [there is NO retry loop here, and that is deliberate]: the transport
 issues one request and surfaces the outcome verbatim. A retry hidden in the
@@ -26,16 +28,14 @@ import json
 from typing import Any, Optional
 from urllib.parse import urlencode
 
-from .auth_errors import auth_error_from_response
 from .connection_guards import QueryParams, read_capped_body
-from .scope_errors import scope_error_from_response
-from .session_limit import session_record_limit_from_response
 from .connection_host import RequestExecutionHost
 from .exceptions import (
     AnhurError,
     AnhurConnectionError,
-    AnhurQueryError,
 )
+from .local_refusals import invalid_argument
+from .response_errors import error_from_response
 
 
 class RequestExecutionMixin:
@@ -80,14 +80,29 @@ class RequestExecutionMixin:
         Raises:
             AnhurAuthRefusedError: On 401/403 (an ``AnhurAuthError`` carrying
                 the server's ``code``/``detail``).
-            AnhurQueryError: On 400/404/409/415/422.
-            AnhurError: On 429, redirect (3xx), or 5xx.
-            AnhurConnectionError: On network failure or timeout."""
+            AnhurQueryError: On 400/404/409/415/422 and any other 4xx; also
+                (status 400, nothing sent) when the connection is not open.
+            AnhurContentIntegrityError: On a 500 ``content_integrity``
+                (kind server, NOT retryable).
+            AnhurError: On 429, redirect (3xx), or any other 5xx.
+            AnhurConnectionError: On network failure or timeout, including a
+                body that stalls or resets after the headers arrived.
+
+        ``asyncio.CancelledError`` (the caller cancelled the task) is never
+        caught here: it propagates untouched, so cancellation is never
+        reported as a timeout or a transport failure."""
         session = self._session
         if session is None:
-            raise AnhurConnectionError(
-                "Connection not established. Use 'async with Memory(...)' "
-                "or call 'await client.connect()' first."
+            # Junior Tip [a usage error, not a transport failure — S7 F03,
+            # 2026-12-13]: this used to be AnhurConnectionError (kind
+            # transport, retryable=True), so a retry loop repeated a call that
+            # can never succeed and the README's "Server unreachable" branch
+            # fired for a programming error. Nothing was sent: it is the 400
+            # local refusal of the error contract.
+            raise invalid_argument(
+                "request",
+                "connection not established; use 'async with Memory(...)' "
+                "or call 'await client.connect()' first",
             )
         if self._before_request is not None:
             await self._before_request()
@@ -113,75 +128,12 @@ class RequestExecutionMixin:
                 raw = await read_capped_body(response, self._max_response_size)
                 body_text = raw.decode("utf-8", errors="replace")
 
-                # Map HTTP status codes to typed exceptions.
-                # SECURITY: Error messages include status + server body but
-                # never the API key or full URL (which could leak in logs).
-                if response.status in (401, 403):
-                    # Typed so the server's reason (l1_only, child_suspended,
-                    # insufficient scope, ...) survives; still an AnhurAuthError.
-                    raise auth_error_from_response(response.status, body_text)
-                elif response.status in (400, 422):
-                    # ADR-0048: acervo_read_only is typed; any other 400/422 is generic.
-                    acervo_error = scope_error_from_response(response.status, body_text)
-                    if acervo_error is not None:
-                        raise acervo_error
-                    raise AnhurQueryError(
-                        f"Invalid request (HTTP {response.status}): {body_text[:500]}",
-                        status_code=response.status,
-                    )
-                elif response.status == 404:
-                    raise AnhurQueryError(
-                        f"Resource not found (HTTP 404): {path}",
-                        status_code=404,
-                    )
-                elif response.status == 409:
-                    # A full session (ADR-0033) is typed; any other 409 is not.
-                    limit_error = session_record_limit_from_response(409, body_text)
-                    if limit_error is not None:
-                        raise limit_error
-                    # L2 library answers (collision, ambiguous upload id).
-                    scope_error = scope_error_from_response(409, body_text)
-                    if scope_error is not None:
-                        raise scope_error
-                    raise AnhurQueryError(
-                        f"Conflict (HTTP 409): {body_text[:500]}",
-                        status_code=409,
-                    )
-                elif response.status == 415:
-                    raise AnhurQueryError(
-                        f"Unsupported media type (HTTP 415): {body_text[:500]}",
-                        status_code=415,
-                    )
-                elif response.status == 429:
-                    raise AnhurError(
-                        f"Rate limited (HTTP 429): {body_text[:200]}",
-                        status_code=429,
-                    )
-                elif response.status in (301, 302, 303, 307, 308):
-                    # Redirects are disabled for security. Log the attempt.
-                    raise AnhurError(
-                        f"Server returned redirect (HTTP {response.status}). "
-                        f"Redirects are disabled to prevent credential leakage.",
-                        status_code=response.status,
-                    )
-                elif response.status >= 500:
-                    # A partial tenant-library delete carries every leg; it is
-                    # decoded from the FULL body before the excerpt below.
-                    scope_error = scope_error_from_response(response.status, body_text)
-                    if scope_error is not None:
-                        raise scope_error
-                    raise AnhurError(
-                        f"Server error (HTTP {response.status}): "
-                        f"{body_text[:500]}",
-                        status_code=response.status,
-                    )
-                elif response.status >= 400:
-                    # Junior Tip [2026-11-27]: an unhandled 4xx (405, 408, 410, 413…)
-                    # used to parse as a success body. Same rule as Go/TypeScript.
-                    raise AnhurQueryError(
-                        f"Request refused (HTTP {response.status}): {body_text[:500]}",
-                        status_code=response.status,
-                    )
+                # Map the status to the typed exception (``response_errors.py``).
+                # SECURITY: messages include status + server body but never the
+                # API key or full URL (which could leak in logs).
+                status_error = error_from_response(response.status, body_text, path)
+                if status_error is not None:
+                    raise status_error
 
                 if raw_bytes:
                     return raw, response.headers.get("Content-Type", "")

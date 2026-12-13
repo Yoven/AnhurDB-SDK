@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
-from anhurdb import Memory, MemoryType
+from anhurdb import AnhurQueryError, Memory, MemoryType
 
 
 class RecordingConnection:
@@ -111,8 +111,10 @@ class TestProfileTag:
         waste the AST builder already refuses for ``$in []``.
         """
         memory = _memory({"static": {}, "dynamic": {}, "stats": {}})
-        with pytest.raises(ValueError) as caught:
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug).
+        with pytest.raises(AnhurQueryError) as caught:
             await memory.profile("")
+        assert caught.value.status_code == 400
         assert "tag" in str(caught.value)
         assert memory._connection.calls == []  # type: ignore[attr-defined]
 
@@ -220,14 +222,16 @@ class TestCreateConvention:
     @pytest.mark.asyncio
     async def test_empty_session_is_refused_before_the_round_trip(self) -> None:
         memory = _memory({})
-        with pytest.raises(ValueError):
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug).
+        with pytest.raises(AnhurQueryError):
             await memory.create("", "body")
         assert memory._connection.calls == []  # type: ignore[attr-defined]
 
     @pytest.mark.asyncio
     async def test_empty_content_is_refused_before_the_round_trip(self) -> None:
         memory = _memory({})
-        with pytest.raises(ValueError):
+        # Amended 2026-12-13 (S7 F03): was ValueError (the bug).
+        with pytest.raises(AnhurQueryError):
             await memory.create("sess-1", "")
         assert memory._connection.calls == []  # type: ignore[attr-defined]
 

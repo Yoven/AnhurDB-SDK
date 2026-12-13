@@ -38,7 +38,7 @@ type searchConfig struct {
 	// SearchByType. Empty means omit.
 	keyword string
 	// asOf / since / until are optional RFC3339 UTC bi-temporal filters honoured
-	// by the manifest reads. asOf is mutually exclusive with since/until — the
+	// by Search and the manifest reads. asOf is mutually exclusive with since/until — the
 	// server returns HTTP 400 on a violation, which the SDK surfaces verbatim.
 	asOf  string
 	since string
@@ -190,10 +190,10 @@ func WithKeyword(keyword string) ReadOption {
 	}
 }
 
-// WithAsOf scopes a temporal-aware read (the manifests) to a bi-temporal
-// snapshot instant — an RFC3339 UTC timestamp, e.g. "2026-03-15T12:00:00Z".
-// Mutually exclusive with WithSince/WithUntil; the server rejects the
-// combination with HTTP 400, which the read method surfaces.
+// WithAsOf scopes a temporal-aware read (Search, SearchSession and the
+// manifests) to a bi-temporal snapshot instant — an RFC3339 UTC timestamp, e.g.
+// "2026-03-15T12:00:00Z". Mutually exclusive with WithSince/WithUntil: Search
+// refuses the mix locally (400); the manifests surface the server's 400.
 func WithAsOf(asOf string) ReadOption {
 	return func(cfg *searchConfig) {
 		cfg.asOf = asOf

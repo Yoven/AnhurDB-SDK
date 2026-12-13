@@ -28,6 +28,7 @@
  */
 
 import { HttpClient } from "./client.js";
+import { invalidArgumentError } from "./errors.js";
 import { MemoryIdentity } from "./memoryIdentity.js";
 import { fetchProfile } from "./profile.js";
 import type { MemoryOptions, ProfileResult } from "./types.js";
@@ -67,12 +68,13 @@ export class Memory extends MemoryWriteApi {
   constructor(options: MemoryOptions) {
     super();
     if (!options.apiKey) {
-      throw new Error("apiKey is required");
+      // S7 F03: the contract's 400 query error, not a plain Error.
+      throw invalidArgumentError("apiKey is required");
     }
 
     const baseUrl = options.url ?? DEFAULT_CLOUD_URL;
     this.client = new HttpClient(baseUrl, options.apiKey, options.tenantId);
-    // Container tag: explicit userId or derived (async) from the apiKey.
+    // Container tag: explicit userId or derived (sync, node:crypto) from the apiKey.
     this.identity = new MemoryIdentity(options.apiKey, options.userId);
   }
 
@@ -81,15 +83,15 @@ export class Memory extends MemoryWriteApi {
   /**
    * Current session UUID.
    *
-   * If no userId was provided, containerTag is derived async from the
-   * API key hash. The sessionUuid depends on containerTag, so it may be
-   * empty until the derivation resolves. Use `getSessionId()` for safety.
+   * Known at construction (since 2026-12-13 the tag is derived synchronously
+   * with `node:crypto`, so it is never empty). `getSessionId()` is kept for
+   * code written against the old async derivation.
    */
   get sessionId(): string {
     return this.identity.sessionUuid;
   }
 
-  /** Async-safe session ID getter (waits for tag derivation). */
+  /** Async form of {@link sessionId}, kept for compatibility (resolves at once). */
   async getSessionId(): Promise<string> {
     await this.identity.ready;
     return this.identity.sessionUuid;
@@ -102,15 +104,14 @@ export class Memory extends MemoryWriteApi {
    * digits of SHA-256(apiKey). Parity with Go `Memory.ContainerTag()` and
    * Python `Memory.container_tag`.
    *
-   * Same caveat as {@link sessionId}: with no `userId` this reads
-   * `"mem-init"` until the async derivation lands. Use
-   * {@link getContainerTag} when the real value matters.
+   * Known at construction: it no longer reads a `"mem-init"` placeholder
+   * (2026-12-13, S7 F10).
    */
   get containerTag(): string {
     return this.identity.containerTag;
   }
 
-  /** Async-safe container tag getter (waits for tag derivation). */
+  /** Async form of {@link containerTag}, kept for compatibility (resolves at once). */
   async getContainerTag(): Promise<string> {
     await this.identity.ready;
     return this.identity.containerTag;

@@ -1,0 +1,13 @@
+{
+  "description": "Shared SDK error-classification contract (v2/SDK_ERROR_CONTRACT.md). Each SDK's offline parity test feeds every case through its real response-to-error path and asserts the expected fields.",
+  "cases": [
+    {"name": "content_integrity_is_permanent", "status": 500, "headers": {}, "body": {"error": "content_integrity", "detail": "content failed integrity verification"}, "expect": {"kind": "server", "retryable": false, "status": 500, "code": "content_integrity"}},
+    {"name": "generic_internal_error", "status": 500, "headers": {}, "body": {"error": "internal error"}, "expect": {"kind": "server", "retryable": true, "status": 500}},
+    {"name": "not_leader_unavailable", "status": 503, "headers": {"X-Anhur-Dispatch-Class": "not_leader"}, "body": {"error": "leader unknown", "error_type": "not_leader"}, "expect": {"kind": "unavailable", "retryable": true, "status": 503}},
+    {"name": "not_found", "status": 404, "headers": {}, "body": {"error": "record not found"}, "expect": {"kind": "not_found", "retryable": false, "status": 404}},
+    {"name": "bad_request", "status": 400, "headers": {}, "body": {"error": "vector or text required"}, "expect": {"kind": "invalid_request", "retryable": false, "status": 400}},
+    {"name": "unauthorized", "status": 401, "headers": {}, "body": {"error": "invalid or inactive API key"}, "expect": {"kind": "auth", "retryable": false, "status": 401}},
+    {"name": "conflict", "status": 409, "headers": {}, "body": {"error": "conflict"}, "expect": {"kind": "conflict", "retryable": false, "status": 409}},
+    {"name": "rate_limited", "status": 429, "headers": {}, "body": {"error": "rate limit exceeded — slow down"}, "expect": {"kind": "rate_limited", "retryable": true, "status": 429}}
+  ]
+}

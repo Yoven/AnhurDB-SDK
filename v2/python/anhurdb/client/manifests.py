@@ -14,6 +14,7 @@ from typing import Dict, Optional
 
 from .connection import HTTPConnection
 from .envelope import require_envelope
+from .local_refusals import require_path_value
 from ..models.manifest import ManifestResult
 
 
@@ -24,7 +25,7 @@ class ManifestMixin:
 
     async def manifest_global(
         self,
-        limit: int = 50,
+        limit: Optional[int] = None,
         offset: int = 0,
         query: Optional[str] = None,
         *,
@@ -38,8 +39,9 @@ class ManifestMixin:
         records across all sessions.
 
         Args:
-            limit:     Max records (default 50).
-            offset:    Pagination offset.
+            limit:     Max records. ``None`` (default) omits it and the server
+                       default applies (100); only a value > 0 is sent.
+            offset:    Pagination offset; only a value > 0 is sent.
             query:     Optional keyword filter.
             as_of:     Optional RFC3339 UTC snapshot instant. Mutually
                        exclusive with ``since``/``until`` (server rejects the
@@ -51,7 +53,16 @@ class ManifestMixin:
             ``ManifestResult``. Page with ``offset + count`` while
             ``has_more`` — this route sends no cursor, on purpose (see the
             model's Junior Tip)."""
-        params: Dict[str, str] = {"limit": str(limit), "offset": str(offset)}
+        # Junior Tip [omit, never pin the server's default — S7 F22, 2026-12-13]:
+        # this used to send limit=50 when the caller set nothing, while the
+        # server's own default is 100 and Go (``limit > 0``) and TypeScript
+        # (``undefined``) send nothing. The same call returned half the page in
+        # Python. Unset knobs stay off the wire so the server decides.
+        params: Dict[str, str] = {}
+        if limit is not None and limit > 0:
+            params["limit"] = str(limit)
+        if offset > 0:
+            params["offset"] = str(offset)
         if query:
             params["q"] = query
         if as_of:
@@ -60,7 +71,7 @@ class ManifestMixin:
             params["since"] = since
         if until:
             params["until"] = until
-        data = await self._connection.get("/api/v1/manifest", params=params)
+        data = await self._connection.get("/api/v1/manifest", params=params or None)
         return _manifest_from(data, "/api/v1/manifest")
 
     async def manifest_session(
@@ -88,6 +99,7 @@ class ManifestMixin:
 
         Returns:
             ``ManifestResult`` — same envelope as ``manifest_global``."""
+        session_segment = require_path_value("manifest_session", "session_uuid", session_uuid)
         params: Dict[str, str] = {"limit": str(limit), "offset": str(offset)}
         if query:
             params["q"] = query
@@ -98,7 +110,7 @@ class ManifestMixin:
         if until:
             params["until"] = until
         data = await self._connection.get(
-            f"/api/v1/chats/{session_uuid}/manifest",
+            f"/api/v1/chats/{session_segment}/manifest",
             params=params,
         )
         return _manifest_from(data, "/api/v1/chats/{uuid}/manifest")

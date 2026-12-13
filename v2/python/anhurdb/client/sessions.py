@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from .connection import HTTPConnection
 from .envelope import envelope_list
 from .exceptions import AnhurQueryError
+from .local_refusals import invalid_argument, require_path_value
 from .session_stats import fetch_all_session_stats
 from ..models import SessionStats
 
@@ -57,9 +58,11 @@ class SessionMixin:
         if explicit_session_id:
             return explicit_session_id
         if not self._session_registered or not self._session_uuid:
-            raise ValueError(
+            # The 400 local refusal (S7 F03, 2026-12-13; was ValueError).
+            raise invalid_argument(
+                "add",
                 "session_id is required — create a session first "
-                "(POST /api/v1/sessions)"
+                "(POST /api/v1/sessions)",
             )
         return self._session_uuid
 
@@ -180,6 +183,7 @@ class SessionMixin:
         ``records`` is JSON ``null`` for an empty session (a nil Go slice), so
         ``or []`` is the current contract. The old ``data.get("records",
         data)`` that handed back a bare array or the whole envelope is gone."""
+        session_segment = require_path_value("list_chat", "session_uuid", session_uuid)
         params: Dict[str, str] = {}
         if consolidated is not None:
             # Server parses (val == "true"); send the canonical lowercased form.
@@ -187,7 +191,7 @@ class SessionMixin:
         if status:
             params["status"] = status
         data = await self._connection.get(
-            f"/api/v1/chats/{session_uuid}",
+            f"/api/v1/chats/{session_segment}",
             params=params or None,
         )
         return envelope_list(data, "/api/v1/chats/{uuid}", "records")
@@ -195,24 +199,42 @@ class SessionMixin:
     async def get_session_history(
         self,
         session_uuid: str,
-        limit: int = 50,
-        offset: int = 0,
+        limit: Optional[int] = None,
+        offset: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Get paginated full-text history for a session.
+        """Get the full-text history of a session (the WHOLE session by default).
 
         Returns actual message content from the filesystem, unlike
         ``list_chat`` which returns metadata only.
 
         Args:
-            session_uuid: The session UUID.
-            limit:        Max records per page (default 50).
-            offset:       Pagination offset.
+            session_uuid: The session UUID (escaped into the path; empty is
+                          refused locally with a 400 ``AnhurQueryError``).
+            limit:        Max records. ``None`` (default) omits it, and the REST
+                          route then answers the ENTIRE session. An explicit
+                          value is capped by the server at 1000.
+            offset:       Rows to skip. ``None`` (default) omits it.
 
         Returns:
-            Dict with ``records``, ``total_records``, ``returned_count``."""
+            Dict with ``records`` and ``count`` (the REST envelope; REST sends
+            no total and no ``has_more``).
+
+        Junior Tip [why the default stopped being 50, 2026-12-13 — S7 F08]: on
+        REST an unset limit means the whole session
+        (``service.ResolveSessionHistoryWindow``), and the answer carries no
+        total and no ``has_more`` to page on. A default of 50 cut every longer
+        session with HTTP 200 and nothing to tell the caller it was cut. Go
+        (``GetSessionHistory(ctx, uuid, 0, 0)``) and TypeScript (omitted
+        options) both read the whole session; Python now does too."""
+        session_segment = require_path_value("get_session_history", "session_uuid", session_uuid)
+        params: Dict[str, str] = {}
+        if limit is not None:
+            params["limit"] = str(limit)
+        if offset is not None:
+            params["offset"] = str(offset)
         return await self._connection.get(
-            f"/api/v1/sessions/{session_uuid}/history",
-            params={"limit": str(limit), "offset": str(offset)},
+            f"/api/v1/sessions/{session_segment}/history",
+            params=params or None,
         )
 
     async def get_session_clusters(
@@ -229,8 +251,9 @@ class SessionMixin:
 
         Returns:
             Dict with cluster assignments."""
+        session_segment = require_path_value("get_session_clusters", "session_uuid", session_uuid)
         return await self._connection.get(
-            f"/api/v1/sessions/{session_uuid}/clusters",
+            f"/api/v1/sessions/{session_segment}/clusters",
         )
 
 

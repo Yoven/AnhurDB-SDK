@@ -31,6 +31,7 @@ import { validateAcervoAsOf, validateSpecializations } from "./acervoScopes.js";
 // The mode vocabulary and its two validators live in searchMode.ts, beside the
 // response-side check that proves the server honoured them (2026-09-05 split).
 import { validateSearchMode, validateSemanticTimeoutMs } from "./searchMode.js";
+import { applyTemporalFilter } from "./searchTemporal.js";
 import type {
   SearchOptions,
   SearchPayload,
@@ -162,6 +163,8 @@ export function buildSearchPayload(
   if (acervoAsOf !== "") {
     payload.acervo_as_of = acervoAsOf;
   }
+  // S7 F05: the store legs' bi-temporal window (as_of / since / until).
+  applyTemporalFilter(payload, options);
   return payload;
 }
 

@@ -19,6 +19,7 @@ and hid the misconfiguration forever. It now raises like any other 404.
 from typing import Any, Dict, Optional
 
 from .container_tag import _build_metadata_json
+from .local_refusals import invalid_argument
 from .sessions import SessionMixin
 from .write_receipt import _add_result_from_ingest, _add_result_from_record
 from ..models import AddResult, CreateRequest, MemoryType
@@ -84,7 +85,8 @@ class AddMixin(SessionMixin):
             mistaken for "I wrote three records".
 
         Raises:
-            ValueError: If ``text`` is empty or ``mode`` is invalid.
+            AnhurQueryError: 400 (nothing sent) if ``text`` is empty, ``mode``
+                is invalid, or no session is registered and none was passed.
             AnhurQueryError: Any HTTP error from the chosen door (404 too).
 
         Example::
@@ -96,10 +98,11 @@ class AddMixin(SessionMixin):
             # score is honored, not silently dropped.
             await mem.add("Pinned fact", mode="ingest", score=8,
                           type=MemoryType.PREFERENCE)"""
+        # Local refusals are the contract's 400 query error (S7 F03, 2026-12-13).
         if not text:
-            raise ValueError("text cannot be empty")
+            raise invalid_argument("add", "text cannot be empty")
         if mode not in ("ingest", "regular"):
-            raise ValueError('mode must be "ingest" or "regular"')
+            raise invalid_argument("add", 'mode must be "ingest" or "regular"')
 
         # Junior Tip [never let a pin evaporate]: POST /api/v1/ingest's body
         # is only {content, container_tag, session_id} — score, type, and

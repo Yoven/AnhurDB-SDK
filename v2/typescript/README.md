@@ -4,7 +4,7 @@ TypeScript SDK for [AnhurDB](https://anhur.io) — cognitive memory for AI agent
 
 > **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
-Zero runtime dependencies. Requires Node 18+ (also Deno and Bun with Node compatibility). Not supported on Cloudflare Workers or browsers: the package reads `process.env` at load and imports `node:fs/promises` for export downloads.
+Zero runtime dependencies. Requires Node 18+ (also Deno and Bun with Node compatibility; the container tag uses `node:crypto`). Not supported on Cloudflare Workers or browsers: the package reads `process.env` at load and imports `node:fs/promises` for export downloads.
 
 ## Quickstart
 
@@ -53,16 +53,16 @@ npm install \
 import { Memory, sessionsAll } from "anhurdb";
 
 // Cloud (default)
-const mem = new Memory({ apiKey: "anhur_xxx" });
+const cloudMem = new Memory({ apiKey: "anhur_xxx" });
 
 // Self-hosted
-const mem = new Memory({
+const localMem = new Memory({
   url: "http://localhost:8000",
   apiKey: "my-local-key",
 });
 
 // With user grouping and multi-tenant
-const mem = new Memory({
+const groupedMem = new Memory({
   apiKey: "anhur_xxx",
   userId: "user-42",
   tenantId: "tenant-a",
@@ -164,6 +164,26 @@ One exception: on `scope: "shared_all"` the check can only warn. A current
 server deliberately leaves `retrieval.mode` empty when it merges two planes,
 so there is nothing to compare against. Use a single scope when you need the
 strict-semantic guarantee verified.
+
+#### Temporal filters — `asOf`, `since`, `until` (unreleased)
+
+```typescript
+// What did memory hold at an instant? (records created by then, valid then, not yet superseded)
+const thenHits = await mem.search("deploy plan", sessionsAll(), { asOf: "2026-06-01T00:00:00Z" });
+
+// Only what was created inside a window (both bounds inclusive, on created_at)
+const windowHits = await mem.searchSession("deploy plan", sessionId, {
+  since: "2026-01-01T00:00:00Z",
+  until: "2026-02-01T00:00:00Z",
+});
+```
+
+RFC3339 strings, sent on `POST /api/v1/search` as `as_of` / `since` / `until`
+(Go `WithAsOf` / `WithSince` / `WithUntil`, Python `as_of=` / `since=` /
+`until=`). `asOf` cannot be combined with `since`/`until`: the SDK refuses it
+before the request (`AnhurQueryError`, HTTP 400). The server parses the
+instants and answers 400 for a malformed one. `asOf` is NOT `acervoAsOf` (the
+L4 acervo's reference DAY, wire key `acervo_as_of`).
 
 ### Graph Traversal
 
@@ -570,6 +590,24 @@ Public `Memory` methods that the tables above do not list:
 `waitForUpload` defaults: timeout 120 s, interval 5 s, not-found grace 30 s (Python uses 2 s / 10 s).
 `MemoryOptions` has no timeout field: the request timeout comes from `ANHUR_REQUEST_TIMEOUT_MS`.
 
+### Async, timeouts and cancellation
+
+- **Async only.** Every network method returns a Promise; there is no sync client.
+- **Timeout.** Each HTTP attempt is bounded by `ANHUR_REQUEST_TIMEOUT_MS`
+  (default 30 000 ms), read once when the package loads, so it is per process,
+  not per `Memory` (Go `WithTimeout` and Python `timeout=` are per client).
+  The bound covers the whole response, body included. `ClientAPI` takes its own
+  `timeoutMs` (default 30 000). A timeout is `AnhurConnectionError` with kind
+  `timeout`; on a write the server may still have committed it.
+- **Cancellation.** There is no `AbortSignal` parameter yet: a call cannot be
+  cancelled by the caller. Dropping the Promise does NOT stop the request; it
+  runs until it answers or the timeout fires. (Go cancels through `ctx`;
+  Python through `asyncio` task cancellation, which propagates
+  `CancelledError` untouched.)
+- **No retries.** The SDK makes exactly one attempt per call. `err.retryable`
+  tells you whether repeating it could give a different result; idempotency of
+  a repeated write is your decision.
+
 ## Error Handling
 
 ```typescript
@@ -582,12 +620,29 @@ try {
   if (err instanceof AnhurAuthError) {
     console.error("Bad API key");
   } else if (err instanceof AnhurConnectionError) {
-    console.error("Server unreachable");
+    console.error(`Server unreachable (${err.kind}, retryable=${err.retryable})`);
   } else if (err instanceof AnhurQueryError) {
-    console.error("Invalid request:", err.message);
+    console.error("Invalid request:", err.statusCode, err.message);
+  } else if (err instanceof AnhurError) {
+    console.error(`AnhurDB error (${err.kind}, retryable=${err.retryable}):`, err.message);
+  } else {
+    throw err; // not from the SDK: never swallow it
   }
 }
 ```
+
+Every argument the SDK refuses before sending (empty query or text, no open
+session, record id <= 0, `asOf` with `since`, unknown `mode`, a CR/LF in a
+header value, ...) throws `AnhurQueryError` with `statusCode: 400`, kind
+`invalid_request`, `retryable: false` — the same shape as the server's own 400.
+A body that breaks after the headers arrived (connection reset, the timeout
+firing mid-body) is `AnhurConnectionError` (kind `transport` / `timeout`),
+never a raw stream error.
+
+A 500 with `"error": "content_integrity"` (stored content failed its integrity
+check, `readContent`) throws `AnhurContentIntegrityError`: kind `server`,
+`statusCode` 500, `code === "content_integrity"`, and **`retryable: false`** —
+the one 5xx that repeating cannot fix.
 
 Every 401/403 throws `AnhurAuthRefusedError` — it extends `AnhurAuthError`, so
 `instanceof AnhurAuthError` keeps working — with `statusCode`, `code` (the

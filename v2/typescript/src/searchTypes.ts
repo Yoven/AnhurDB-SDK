@@ -153,6 +153,18 @@ export interface SearchOptions {
    * as wire key `acervo_as_of`; it is NOT an RFC3339 instant and NOT the store legs' `as_of`.
    */
   acervoAsOf?: string;
+  /**
+   * Bi-temporal snapshot (RFC3339 instant, e.g. `"2026-06-01T00:00:00Z"`): only
+   * records visible at that instant (created at or before it, valid then, not
+   * yet superseded). Sent as wire key `as_of`. Cannot be combined with
+   * {@link since}/{@link until} (refused locally with HTTP 400). Go `WithAsOf`,
+   * Python `as_of=`.
+   */
+  asOf?: string;
+  /** RFC3339 lower bound on `created_at` (inclusive). Wire key `since`. Go `WithSince`. */
+  since?: string;
+  /** RFC3339 upper bound on `created_at` (inclusive). Wire key `until`. Go `WithUntil`. */
+  until?: string;
 }
 
 /**
@@ -200,5 +212,9 @@ export interface SearchPayload {
   specializations?: string[];
   /** ADR-0049 §9. Omitted when empty/`undefined`; the server then uses today (UTC). */
   acervo_as_of?: string;
+  /** Bi-temporal filter (RFC3339). Each omitted when unset; `as_of` excludes the other two. */
+  as_of?: string;
+  since?: string;
+  until?: string;
 }
 

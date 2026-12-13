@@ -27,6 +27,7 @@ record. With a scope the server proves the row lives in the plane or answers
 from typing import Any, Dict, List, Optional
 
 from .connection import HTTPConnection
+from .local_refusals import invalid_argument
 from .record_metadata_patch import encode_update_metadata
 from .record_scope import resolve_record_scope, scope_params
 
@@ -125,7 +126,7 @@ class RecordByIdMixin:
                        ``metadata={"stale_key": None, "owner": "ana"}``).
 
         Raises:
-            ValueError: if ``score`` is among the fields — use
+            AnhurQueryError: 400 (nothing sent) if ``score`` is among the fields — use
                 :meth:`set_score`, which reaches the endpoint that
                 actually persists it.
             AnhurQueryError: invalid_request (400) before any request when a
@@ -137,7 +138,8 @@ class RecordByIdMixin:
             await mem.update(42, scope="tenant_shared", summary="Library fix")
             await mem.update(42, metadata={"reviewed": True, "draft_of": None})"""
         if "score" in fields:
-            raise ValueError(
+            raise invalid_argument(
+                "update",
                 "update() cannot change score: PATCH /api/v1/records/{id} has no "
                 "score field and answers 200 while dropping the key. Use "
                 "set_score(record_id, score), which posts to "
@@ -168,13 +170,13 @@ class RecordByIdMixin:
             score:     Importance, 1-10.
 
         Raises:
-            ValueError: if ``score`` is outside 1-10.
+            AnhurQueryError: 400 (nothing sent) if ``score`` is outside 1-10.
 
         Example::
 
             await mem.set_score(42, 8)"""
         if score < 1 or score > 10:
-            raise ValueError("score must be between 1 and 10, got %r" % (score,))
+            raise invalid_argument("set_score", "score must be between 1 and 10, got %r" % (score,))
         await self._connection.post(
             "/api/v1/records/set-score", {"ids": [record_id], "score": score}
         )

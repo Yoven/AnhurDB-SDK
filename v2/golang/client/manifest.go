@@ -86,7 +86,7 @@ func (m *Memory) ManifestSession(ctx context.Context, sessionUUID, keyword strin
 		return nil, ErrEmptyAPIKey
 	}
 	if sessionUUID == "" {
-		return nil, fmt.Errorf("ManifestSession: sessionUUID is required")
+		return nil, newValidationError("INVALID_PARAM: ManifestSession: sessionUUID is required")
 	}
 
 	cfg := applyReadOptions(opts)
@@ -127,7 +127,7 @@ func (m *Memory) ListChat(ctx context.Context, sessionUUID string, consolidated 
 		return nil, ErrEmptyAPIKey
 	}
 	if sessionUUID == "" {
-		return nil, fmt.Errorf("ListChat: sessionUUID is required")
+		return nil, newValidationError("INVALID_PARAM: ListChat: sessionUUID is required")
 	}
 
 	params := url.Values{}

@@ -194,12 +194,16 @@ async def test_error_code_exposed(fake, status, content_type, body, code, retrya
 
 @pytest.mark.anyio
 async def test_construction_and_not_connected(fake):
-    with pytest.raises(ValueError):
-        ClientAPI("")
-    with pytest.raises(ValueError):
-        ClientAPI("bad\r\nkey")
-    with pytest.raises(AnhurConnectionError):
+    # Amended 2026-12-13 (S7 F03): these asserted ValueError and
+    # AnhurConnectionError (kind transport, retryable=True), which encoded the
+    # bug — every one is a local refusal: AnhurQueryError 400, not retryable.
+    for build_refused in (lambda: ClientAPI(""), lambda: ClientAPI("bad\r\nkey")):
+        with pytest.raises(AnhurQueryError) as refused:
+            build_refused()
+        assert refused.value.status_code == 400 and refused.value.retryable is False
+    with pytest.raises(AnhurQueryError) as not_connected:
         await _api(fake).list_tenants()
+    assert not_connected.value.status_code == 400 and not_connected.value.retryable is False
 
 
 @pytest.mark.anyio

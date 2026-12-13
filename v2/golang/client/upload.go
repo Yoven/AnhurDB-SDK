@@ -52,10 +52,10 @@ func (m *Memory) UploadFile(ctx context.Context, filename string, content []byte
 	switch mode {
 	case "chat":
 		if sessionID == "" {
-			return nil, fmt.Errorf("session_id is required — create a session first (POST /api/v1/sessions)")
+			return nil, newValidationError("INVALID_PARAM: UploadFile: session_id is required — create a session first (POST /api/v1/sessions)")
 		}
 		if linkedEpisodicID <= 0 {
-			return nil, fmt.Errorf("linked_episodic_id is required for chat uploads — attach the file to the episodic turn")
+			return nil, newValidationError("INVALID_PARAM: UploadFile: linked_episodic_id is required for chat uploads — attach the file to the episodic turn")
 		}
 		extraFields["mode"] = "chat"
 		extraFields["session_id"] = sessionID

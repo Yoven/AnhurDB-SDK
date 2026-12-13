@@ -13,6 +13,7 @@ import base64
 from typing import Any, Dict, List, Optional
 
 from .connection import HTTPConnection
+from .local_refusals import invalid_argument
 from .record_scope import resolve_record_scope, scope_params
 from ..models.graph import ContextResult, GroundingResult, WalkResult
 
@@ -74,12 +75,13 @@ class RecordGraphMixin:
             not an error and must not be treated as one.
 
         Raises:
-            ValueError: If ``max_depth`` is outside 1..5 (fail fast locally
-                        rather than round-trip to a guaranteed HTTP 400)."""
+            AnhurQueryError: 400 (nothing sent) if ``max_depth`` is outside
+                        1..5 (fail fast locally rather than round-trip to a
+                        guaranteed HTTP 400)."""
         # Validate locally so we fail loud and cheaply — the server enforces the
-        # exact same 1..5 bound and would 400, but a clear ValueError is kinder.
+        # exact same 1..5 bound and would 400; the local refusal carries that 400.
         if not isinstance(max_depth, int) or max_depth < 1 or max_depth > 5:
-            raise ValueError("max_depth must be an integer between 1 and 5")
+            raise invalid_argument("get_grounding", "max_depth must be an integer between 1 and 5")
         resolved_scope = resolve_record_scope("get_grounding", scope)
         grounding_params = {"max_depth": str(max_depth)}
         if resolved_scope:

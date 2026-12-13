@@ -32,7 +32,8 @@ from .container_tag import _derive_container_tag
 from .acervo import AcervoMixin
 from .entities import EntityMixin
 from .exceptions import AnhurError
-from .impersonation import ImpersonationMixin, _impersonate_tenant, _parse_expires_at
+from .impersonation import ImpersonationMixin, _impersonate_tenant
+from .local_refusals import invalid_argument
 from .manifests import ManifestMixin
 from .profile import ProfileMixin
 from .record_by_id import RecordByIdMixin
@@ -131,8 +132,9 @@ class Memory(
         # where the caller can see it.
         key = api_key or os.environ.get("ANHUR_API_KEY", "")
         if not key:
-            raise ValueError(
-                "api_key is required. Pass it directly or set ANHUR_API_KEY."
+            # The 400 local refusal (S7 F03, 2026-12-13; was ValueError).
+            raise invalid_argument(
+                "Memory", "api_key is required; pass it directly or set ANHUR_API_KEY"
             )
 
         # Memory owns the single HTTPConnection (one TCP/HTTP pool). Every
@@ -182,26 +184,24 @@ class Memory(
         (``ImpersonationMixin._ensure_impersonation_fresh``).
         """
         if not client_key or not tenant_id:
-            raise ValueError("client_key and tenant_id are required")
+            raise invalid_argument("from_client_key", "client_key and tenant_id are required")
         minted = await _impersonate_tenant(
             base_url=url,
             client_key=client_key,
             tenant_id=tenant_id,
             expires_in=expires_in,
+            timeout=timeout,
         )
-        temp_key = minted.get("api_key") or ""
-        if not temp_key.startswith("anhur_"):
-            raise AnhurError("impersonate response missing api_key")
         memory = cls(
-            api_key=temp_key,
+            api_key=minted.api_key,
             url=url,
             user_id=user_id,
             timeout=timeout,
         )
         memory._client_key = client_key
         memory._impersonate_tenant_id = tenant_id
-        memory._impersonate_expires_in = int(minted.get("expires_in") or expires_in)
-        memory._impersonate_expires_at = _parse_expires_at(minted.get("expires_at") or "")
+        memory._impersonate_expires_in = minted.expires_in or expires_in
+        memory._impersonate_expires_at = minted.expires_at
         memory._connection._before_request = memory._ensure_impersonation_fresh
         return memory
 

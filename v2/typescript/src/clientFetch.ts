@@ -26,7 +26,7 @@ import { readErrorBodyExcerpt, typedErrorForResponse } from "./clientResponse.js
  * hosted paths (e.g. HEL1 E2E search auto-embed, which routinely exceeds 30s
  * under DeepInfra load while Go's e2e runner already uses 90s).
  */
-const REQUEST_TIMEOUT_MS = (() => {
+export const REQUEST_TIMEOUT_MS = (() => {
   const fromEnv = Number(process.env.ANHUR_REQUEST_TIMEOUT_MS || "");
   return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : 30_000;
 })();

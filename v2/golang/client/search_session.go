@@ -39,7 +39,7 @@ import (
 func (m *Memory) SearchSession(ctx context.Context, sessionUUID, query string, opts ...ReadOption) ([]SearchResult, error) {
 	targetSession := strings.TrimSpace(sessionUUID)
 	if targetSession == "" {
-		targetSession = strings.TrimSpace(m.sessionUUID)
+		targetSession = strings.TrimSpace(m.SessionID())
 	}
 
 	// Preserve the historical limit contract EXACTLY: this method has always

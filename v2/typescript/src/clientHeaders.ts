@@ -21,7 +21,7 @@
  * it — the check has to live where the header is built.
  */
 
-import { AnhurQueryError } from "./errors.js";
+import { AnhurQueryError, invalidArgumentError } from "./errors.js";
 import { USER_AGENT } from "./version.js";
 
 /**
@@ -37,11 +37,13 @@ const HEADER_SAFE = /^[\x20-\x7e]*$/;
  *
  * @param value - The caller-supplied value.
  * @param name  - The parameter name, so the error names what to fix.
- * @throws {Error} when the value contains anything outside printable ASCII.
+ * @throws {AnhurQueryError} (HTTP 400, invalid_request) when the value contains anything
+ *   outside printable ASCII.
  */
 export function validateHeaderValue(value: string, name: string): void {
   if (value && !HEADER_SAFE.test(value)) {
-    throw new Error(
+    // S7 F03: the contract's 400 query error (it was a plain Error).
+    throw invalidArgumentError(
       `${name} contains invalid characters for HTTP header. ` +
         "Only printable ASCII (0x20-0x7E) is allowed.",
     );

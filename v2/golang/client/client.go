@@ -34,6 +34,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 )
 
@@ -53,10 +54,13 @@ const DefaultCloudURL = "https://db.anhur.io"
 // versioning.
 //
 // Memory is safe for concurrent use. The underlying http.Client handles
-// connection pooling and is goroutine-safe.
+// connection pooling and is goroutine-safe; the session state is guarded by
+// sessionMutex (session_state.go). A Memory must not be copied after first use.
 type Memory struct {
 	conn         *HTTPConnection
 	containerTag string
+	// sessionMutex guards sessionUUID and sessionRegistered (F04, 2026-12-13).
+	sessionMutex sync.RWMutex
 	sessionUUID  string
 	// sessionRegistered is true only after CreateSession/OpenSession succeeds.
 	// A local sessionUUID alone must not be sent on writes.
@@ -190,14 +194,15 @@ func (m *Memory) Health(ctx context.Context) (map[string]interface{}, error) {
 // Add on session-first deployments. Returns the new local id (parity with
 // Python new_session / TypeScript newSession).
 func (m *Memory) NewSession() string {
-	m.sessionUUID = deriveSessionUUID(m.containerTag)
-	m.sessionRegistered = false
-	return m.sessionUUID
+	freshSessionID := deriveSessionUUID(m.containerTag)
+	m.setSession(freshSessionID, false)
+	return freshSessionID
 }
 
 // SessionID returns the current session UUID (read-only).
 func (m *Memory) SessionID() string {
-	return m.sessionUUID
+	currentSessionID, _ := m.currentSession()
+	return currentSessionID
 }
 
 // ContainerTag returns the container tag used for grouping memories.
@@ -211,5 +216,5 @@ func (m *Memory) String() string {
 		return "Memory(not initialized)"
 	}
 	return fmt.Sprintf("Memory(url=%q, container_tag=%q, session=%q)",
-		m.conn.BaseURL, m.containerTag, m.sessionUUID)
+		m.conn.BaseURL, m.containerTag, m.SessionID())
 }
