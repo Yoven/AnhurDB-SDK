@@ -59,7 +59,7 @@ func main() {
 	}
 
 	// ── Session-first + Write: Add + Create ───────────────────────────────
-	// Junior Tip [EnsureSession]: CreateSession must precede Add on HEL1.
+	// Junior Tip [EnsureSession]: CreateSession must precede Add on the hosted API.
 	registeredSessionID, sessionErr := mem.CreateSession(ctx)
 	if sessionErr != nil {
 		failOp("CreateSession", sessionErr, "")

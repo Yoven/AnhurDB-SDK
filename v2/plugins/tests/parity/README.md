@@ -32,9 +32,8 @@ The same three rules are implemented **twice**, in two languages:
 | on-disk queue (chronological order, quarantine for anything with no provable session, never retried) | `core.go` `flushQueue`, `quarantineChunk` | `memory_queue.py` `DurableTurnQueue.drain` |
 | chunking (nothing truncated, nothing lost) | `core.go` `splitIntoChunks`, `hardSplitRunes` | `transcript.py` `split_into_chunks` |
 
-Two implementations of one rule drift, and they drift **in silence** — the same shape as
-the 2026-07-18 → 2026-07-30 blackout, where the Claude plugin ran 743 times, skipped 743
-times and exited `0` every single time. It is also the rule the project already applies to
+Two implementations of one rule drift, and they drift **in silence** — a
+plugin that saves nothing still exits `0`. It is also the rule the project already applies to
 the three SDKs: Go, Python and TypeScript ship every method and every bugfix together.
 
 **Measured proof that this harness is not redundant** (2026-07-30): with a one-line drift

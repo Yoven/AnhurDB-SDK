@@ -12,8 +12,7 @@ package core
 // 30 min). Nothing is dropped, and nothing is ever written into another session
 // to get around the cap: that would merge two conversations and break the
 // inviolable "1 Claude session = 1 AnhurDB session". What used to be wrong was
-// the log: a full session read exactly like a server that was down, and in
-// 2026-07 that cost ten days of memory before anyone noticed the HTTP 409.
+// the log: a full session read exactly like a server that was down.
 
 import (
 	"errors"

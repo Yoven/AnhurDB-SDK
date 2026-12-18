@@ -12,8 +12,8 @@ Python environment and REBUILDS it on its own (a new directory under
 status``). A package installed by hand does not survive the rebuild, and Hermes'
 package manager refuses a direct-URL requirement (``pm/plugin_declarations.py``,
 ``applicable_requirements``: "direct URLs bypass the reviewed package source"), so
-the SDK — not on PyPI — cannot be declared in ``plugin.yaml`` either. The result was
-memory silently OFF from 2026-11-29 until someone read the plugin log. A plugin
+the SDK — not on PyPI — cannot be declared in ``plugin.yaml`` either. The result
+would be memory silently OFF until someone read the plugin log. A plugin
 installed as a checkout (or a symlink into one, the documented developer install)
 already HAS the SDK two directories away; using it turns "broken after every Hermes
 update" into "keeps working".

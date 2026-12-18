@@ -93,7 +93,8 @@ AnhurDB-SDK/
 directories breaks plugin installs silently (`failed to load: cache-miss`) — treat
 them as production interfaces, not layout.
 
-## Open Beta
+## Alpha, by invitation
 
-- API keys: `https://app.anhur.io/app`
+- Request access: `https://anhur.io/#beta`
+- API keys (once invited): `https://app.anhur.io/app`
 - Data plane: `https://db.anhur.io`

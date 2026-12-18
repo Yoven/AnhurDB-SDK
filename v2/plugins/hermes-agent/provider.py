@@ -65,8 +65,7 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         # um caminho de fallback que instancia a classe sem argumentos
         # (``plugins/memory/__init__.py``) e engole a exceção em ``debug``. Um
         # ``__init__`` que estoura vira "o provider não apareceu" sem uma
-        # linha de explicação — a assinatura exata do incidente que este
-        # plugin foi escrito para não repetir.
+        # linha de explicação — uma falha invisível.
         self._configuration_error = ""
         try:
             self._config = config if config is not None else load_plugin_config()
@@ -137,8 +136,8 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         """Honest readiness check. Config + deps only — never the network.
 
         Junior Tip [a única coisa pior que indisponível é "disponível e
-        inerte"]: o plugin anterior respondia "tudo bem" e não gravava nada,
-        743 vezes seguidas. Aqui todo ``False`` vem acompanhado do MOTIVO em
+        inerte"]: responder "tudo bem" e não gravar nada
+        esconde a falha. Aqui todo ``False`` vem acompanhado do MOTIVO em
         nível ERROR (log do host + arquivo do plugin) e da instrução de
         conserto. Nada de resposta muda.
         """
@@ -201,8 +200,8 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         # ``return`` de indisponibilidade vinha antes desta linha, então uma
         # chave ausente deixava ``_session_id`` vazio e TODO turno seguinte ia
         # para a quarentena — um estado do qual nada se recupera sozinho, por
-        # falta de um dado que o host JÁ tinha entregado. É literalmente o
-        # erro do incidente: a rede de segurança atrás do mesmo portão que ela
+        # falta de um dado que o host JÁ tinha entregado. É o
+        # erro clássico: a rede de segurança atrás do mesmo portão que ela
         # deveria proteger. Adotar o id é local e não custa nada; só o
         # REGISTRO no AnhurDB depende de estar disponível.
         self._adopt_session(session_id, origin="initialize")
@@ -317,9 +316,9 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         # host's worker.
         if not self.is_available() or self._runtime is None:
             # Unusable backend: keep the turn on disk so a fixed key or a
-            # recovered server replays it later. This is the safety net the
-            # 2026-07-30 post-mortem said must NEVER sit behind the same
-            # early-return as the thing it protects — and it queues the SAME
+            # recovered server replays it later. This safety net must NEVER sit
+            # behind the same early return as the thing it protects — and it
+            # queues the SAME
             # bytes the successful path would have written, so a recovered
             # turn is indistinguishable from one that never failed.
             for chunk in chunks:
@@ -556,7 +555,7 @@ class AnhurDBMemoryProvider(_MemoryProviderBase):  # type: ignore[misc,valid-typ
         treina o operador a ignorar o log — e um log ignorado é tão útil
         quanto silêncio. A primeira ocorrência de cada problema vai a ERROR
         nos dois canais; as repetições continuam indo para o arquivo do
-        plugin, que é justamente o histórico que faltava no blackout.
+        plugin, que é justamente o histórico que o diagnóstico precisa.
         """
         if problem_key not in self._reported_problems:
             self._reported_problems.add(problem_key)

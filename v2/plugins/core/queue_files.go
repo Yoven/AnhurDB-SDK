@@ -29,8 +29,7 @@ var queueSeq uint64
 // queue is better at everything except one thing — it can fail to open. Disk full,
 // a permission change, a corrupted page. On that day the only acceptable outcome is
 // still "the memory is on disk", and os.WriteFile is the shortest path to it. A
-// safety net that shares a failure mode with the thing it protects is not a net;
-// that is precisely how the lossless archive was lost for 12.8 days in July 2026.
+// safety net that shares a failure mode with the thing it protects is not a net.
 func queueChunkToFile(cfg config, content string) {
 	// Junior Tip [collision-proof + fail-loud, 2026-07-04]: the old name was
 	// second-granular time + pid, so two chunks queued in the same second (a NORMAL
@@ -166,7 +165,7 @@ func flushQueueFiles(ctx context.Context, cfg config, mem *client.Memory) queueB
 			// Junior Tip [log the addErr, 2026-07-03]: this line used to swallow the
 			// error, so a PERMANENT rejection (e.g. HTTP 409 "session has reached the
 			// maximum of 500 records") looked identical to a transient DB-down retry —
-			// the queue sat "still failing" for 10 days before anyone saw the 409.
+			// and nobody could tell that retrying would never help.
 			// The queue must never drop chunks, but it must FAIL LOUD about why.
 			logLine(cfg, fmt.Sprintf("flush still failing for %s (retried on every persist): %v", path, addErr))
 			noteSessionLimit(cfg, queuedSessionID, addErr)

@@ -226,7 +226,7 @@ func TestDrainLeavesTrailingOldCausesUntouched(t *testing.T) {
 	}
 }
 
-// Rows queued BEFORE this change carry only the raw SDK error. The owner's live
+// Rows queued BEFORE this change carry only the raw SDK error. An existing
 // queue may hold exactly those, so status must still name them.
 func TestStatusRecognisesLegacyQueueCause(t *testing.T) {
 	cfg := newTestConfig(t)

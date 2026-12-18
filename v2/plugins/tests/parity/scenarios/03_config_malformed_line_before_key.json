@@ -5,7 +5,7 @@
   "given": {
     "env_file_location": "state_dir",
     "env_file_lines": [
-      "# rotated 2026-07-14",
+      "# rotated 2026-01-01",
       "this line has no equals sign at all",
       "=value with no name",
       "   ",

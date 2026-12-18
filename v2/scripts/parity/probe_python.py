@@ -70,7 +70,7 @@ async def main() -> int:
             emit("Health", False, err=exc)
 
         try:
-            # Junior Tip [EnsureSession]: create_session must precede add on HEL1.
+            # Junior Tip [EnsureSession]: create_session must precede add on the hosted API.
             registered_session_id = await mem.create_session()
             emit("CreateSession", True, f"id={registered_session_id}")
         except Exception as exc:  # noqa: BLE001

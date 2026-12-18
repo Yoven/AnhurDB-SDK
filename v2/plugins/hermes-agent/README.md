@@ -124,8 +124,7 @@ ls ~/.anhur-hermes-memory/queue           # EMPTY = everything reached AnhurDB
 
 The plugin log records the key's **source** (`environment` / `file` /
 `missing`) on every session — never the key itself. That single line is what
-would have made the 12.8-day blackout of the sibling Claude Code plugin
-diagnosable on day one.
+makes a missing key easy to diagnose.
 
 A non-empty `queue/` is not data loss: those turns are retried on every
 subsequent turn, and the model is told about them in its context block so it
@@ -154,9 +153,8 @@ fix: those turns have no provable session, so they are never written anywhere.
 
 **The safety net never depends on what it protects.** The disk queue needs no
 API key, no network, and no SDK. A turn is queued even when the plugin is
-completely unconfigured — because the 2026-07-30 post-mortem found the previous
-safety net sitting *behind* the same early-return that disabled writing, so it
-died together with the thing it was supposed to save.
+completely unconfigured. A safety net placed *behind* the same early return that
+disables writing would fail exactly when it is needed.
 
 **Nothing third-party is imported at module level.** Hermes' memory loader
 executes every `*.py` in the plugin directory and, if one raises, logs it at
@@ -212,8 +210,7 @@ recovery path nobody has ever exercised.
 
 **The Claude Code plugin implements the identical rule in Go**, and
 [`../tests/parity`](../tests/parity) compares both arms on shared scenarios and
-fails if they drift. It is what caught the empty-`ANHUR_API_KEY` masking bug on
-the Go side on 2026-07-31.
+fails if they drift.
 
 **Deliberate divergence from the Claude Code plugin:** only the rendered
 dialogue (`USER:` / `ASSISTANT:`) is persisted. The raw `messages` list with
@@ -281,7 +278,7 @@ python -m pytest tests/ -q
 The suite loads the plugin exactly the way Hermes does (synthetic package,
 per-file `spec_from_file_location`) and runs the provider end-to-end against a
 fake AnhurDB HTTP server through the **real** `anhurdb` SDK — so an SDK
-transport regression (like the 2026-07-30 truncated-response bug that made
+transport regression (for example a truncated response that makes
 search return `[]` with no error) fails here rather than in someone's memory.
 
 `tests/test_host_contract.py` goes further: when a real Hermes Agent install is

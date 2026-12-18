@@ -37,7 +37,7 @@ requires_live = pytest.mark.skipif(
 
 MODELS_BY_NAME = {contract[0].__name__: contract[0] for contract in WIRE_CONTRACTS}
 
-# A seed that exists in the fable-1 tenant and has neighbours — the same one the
+# A seed that exists in the live test tenant and has neighbours — the same one the
 # spec's live evidence used (5 nodes / 7 edges at depth 2).
 WALK_SEED_ID = 18
 

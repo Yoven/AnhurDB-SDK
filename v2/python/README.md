@@ -5,7 +5,7 @@ Official async Python client for [AnhurDB](https://anhur.io) — cognitive memor
 **Async only.** Every method is a coroutine (aiohttp). There is no synchronous
 client; from synchronous code, wrap the call in `asyncio.run(...)`.
 
-> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
+> **Alpha, by invitation:** request access at https://anhur.io/#beta. Once invited, create an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 ## Features
 
@@ -130,7 +130,7 @@ async with Memory(api_key="anhur_xxx") as client:
 ```python
 Memory(
     api_key="anhur_xxx",       # Required (or set ANHUR_API_KEY env)
-    url="https://db.anhur.io",  # Open Beta data plane (default)
+    url="https://db.anhur.io",  # Alpha data plane (default)
     user_id="user-123",        # Optional explicit container tag
     tenant_id="tenant-a",      # Optional X-Tenant-ID: [A-Za-z0-9_-], <= 133 (composite store name), else AnhurQueryError
     timeout=30.0,              # Per-request budget in SECONDS (default 30.0)

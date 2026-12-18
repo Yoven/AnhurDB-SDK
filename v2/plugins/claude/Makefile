@@ -31,12 +31,10 @@ build:
 # install copies the engine to a STABLE path outside this git worktree, for the
 # marketplace-free setup (five hooks in settings.json invoking this binary directly).
 #
-# Junior Tip [why not just point the hooks at bin/, 2026-07-16]: because bin/ lives inside a
+# Junior Tip [why not just point the hooks at bin/]: because bin/ lives inside a
 # git worktree. Hooks that reference a path under version control break the moment anyone
 # rebases, renames, or checks out another branch — the memory silently stops recalling and
-# nothing announces it. That is exactly how this setup broke once: a marketplace registered
-# against the live worktree went dangling when a manifest was renamed, and the engine went
-# unloaded for hours before anyone noticed. Copying the binary OUT of the repo decouples the
+# nothing announces it. Copying the binary OUT of the repo decouples the
 # user's long-term memory from day-to-day development of the repo that produces it.
 install: build
 	install -d $(PREFIX)/bin

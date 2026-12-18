@@ -17,7 +17,7 @@ async with Memory(api_key="anhur_xxx", url="https://db.anhur.io") as mem:
 
 Available in **Python**, **TypeScript**, and **Go**. Same API. Same endpoints. Zero heavy dependencies.
 
-> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point every SDK at `https://db.anhur.io` (now the default).
+> **Alpha, by invitation:** request access at https://anhur.io/#beta. Once invited, create an API key in [ControlPlane](https://app.anhur.io/app), then point every SDK at `https://db.anhur.io` (now the default).
 
 ---
 
@@ -677,8 +677,8 @@ them once; there is nothing to call from your code.
 
 **Prove it works, don't assume it.** Each plugin ships a verifier that writes a real record
 and reads it back, ending in one line: `MEMORY IS ALIVE` / `MEMORY IS DEAD: <reason>`. Run
-the verifier — never the exit code of the engine itself, which is always `0` by design (a
-12.8-day outage in July 2026 consisted entirely of clean exits).
+the verifier — never the exit code of the engine itself, which is always `0` by design, so a
+clean exit proves nothing.
 
 ### Never lose a memory
 
@@ -753,7 +753,7 @@ REST API kept its shape.
 ## Links
 
 - [ControlPlane](https://app.anhur.io/app) — Create API keys, manage projects
-- [Open Beta Docs](https://anhur.io) — Product docs and SDK guides
+- [Docs](https://anhur.io) — Product docs and SDK guides
 - [GitHub](https://github.com/Yoven/AnhurDB-SDK) — Source code, issues, contributions
 
 ### Score is not writable through `update`

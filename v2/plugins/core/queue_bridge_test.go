@@ -142,7 +142,7 @@ func TestMigrationPreservesConversationOrder(t *testing.T) {
 // TestFailureBlocksItsOwnSessionOnly pins the head-of-line rule: within one session the
 // order IS the conversation, so a failure must stop that session; across sessions there
 // is no order to protect, and blocking everything would let one permanently-rejected
-// session (HTTP 409, the real 2026-07-03 case) freeze the entire queue forever.
+// session (HTTP 409, session full) freeze the entire queue forever.
 func TestFailureBlocksItsOwnSessionOnly(t *testing.T) {
 	fake := newSelectiveFakeServer("sess-blocked")
 	server := httptest.NewServer(fake.handler())
@@ -241,7 +241,7 @@ func TestQueueRecoversWhenTheBackendComesBack(t *testing.T) {
 	}
 }
 
-// TestFlatFileIsTheFloorWhenTheStoreCannotOpen is today's central lesson made executable:
+// TestFlatFileIsTheFloorWhenTheStoreCannotOpen makes one rule executable:
 // a safety net that shares a failure mode with the thing it protects is not a net. If the
 // state queue cannot open, the memory must STILL land on disk.
 func TestFlatFileIsTheFloorWhenTheStoreCannotOpen(t *testing.T) {

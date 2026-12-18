@@ -17,7 +17,7 @@ import (
 // every key of a row, lands on a typed field.
 func TestSmartSearchDecodesTheEnvelope(t *testing.T) {
 	const responseJSON = `{"results":[{"id":18,"uuid":"chat-1","type":"episodic",` +
-		`"summary":"memory notes","metadata":"{\"container_tag\":\"fable-1\"}",` +
+		`"summary":"memory notes","metadata":"{\"container_tag\":\"agent-one\"}",` +
 		`"score":5,"weight":0.5,"status":"saved","relevance":3.25,"bm25":7.5,` +
 		`"created_at":"2026-09-01T00:00:00Z","updated_at":"2026-09-02T00:00:00Z",` +
 		`"provenance":"tenant_shared","scope":"shared_all","leg_relevance":2.5}],` +

@@ -49,7 +49,7 @@ _HEADER_SAFE = re.compile(r"^[\x20-\x7E]+$")
 # database.MaxIdentifierLength): letters, digits, '-' and '_', at most 133
 # (a composite store "<clientID>_<tenantID>[_lib]", each part at most 64).
 _TENANT_ID_CHARSET = re.compile(r"^[A-Za-z0-9_-]*$")
-MAX_TENANT_ID_LENGTH = 133  # composite store: 64 + "_" + 64 + "_lib" (incident 2026-11-22)
+MAX_TENANT_ID_LENGTH = 133  # composite store: 64 + "_" + 64 + "_lib"
 
 
 def validate_tenant_id(tenant_id: str) -> None:
@@ -126,8 +126,7 @@ async def read_capped_body(response: Any, max_response_size: int) -> bytes:
     Raises:
         AnhurError: when the body grows past ``max_response_size``.
 
-    Junior Tip [o read(n) do aiohttp NAO le o corpo inteiro — incidente
-    2026-07-30]: StreamReader.read(n) com n > 0 espera apenas o buffer
+    Junior Tip [o read(n) do aiohttp NAO le o corpo inteiro]: StreamReader.read(n) com n > 0 espera apenas o buffer
     interno ficar nao-vazio e devolve O QUE JA CHEGOU — nao o corpo
     completo. Em respostas que atravessam mais de um chunk TCP/TLS, o JSON
     vinha truncado em offset aleatorio, o parse falhava, e a busca devolvia

@@ -55,11 +55,8 @@ Three things that are not style preferences:
 
 - **Keep the `export` prefix.** The engine parses the file directly and does not need it, but this
   file gets copied, edited and re-templated by people and scripts. An artifact that works only one
-  way is an artifact that repairs itself. Between 2026-07-18 and 2026-07-30 a rewrite of this file
-  dropped the `export` keywords while the hooks still did `. env`; POSIX `.` without `export`
-  creates a *shell* variable that the child process never inherits, so the engine read an empty key
-  and logged `not set — skipping` **743 times over 12,8 days, exiting 0 with empty stderr**. The
-  engine reads the file now, but the habit stays.
+  way is an artifact that repairs itself. In POSIX sh, sourcing the
+  file without `export` creates a *shell* variable that a child process never inherits.
 - **`ANHUR_CONTAINER` is your memory profile — choose it once and keep it stable.** The API key
   picks your *tenant*; the container names the profile **within** it that recall reads from. Change
   it later and recall stops surfacing what was saved under the old name. Nothing is lost — it is
@@ -112,8 +109,7 @@ claude plugin marketplace list
 > ⚠ **A `directory` marketplace reads the live worktree on every load.** If
 > `.claude-plugin/marketplace.json` ever stops existing at the registered path — a rename, a move,
 > a branch switch — the marketplace goes dangling, the plugin stops loading, and **every hook
-> silently stops firing**. No error reaches the session; the memory just quietly stops. That exact
-> failure happened here on 2026-07-16 and went unnoticed for hours. Treat that path as a production
+> silently stops firing**. No error reaches the session; the memory just quietly stops. Treat that path as a production
 > interface. The [verifier](#5-prove-it-works) checks it on every run.
 
 ---
@@ -139,8 +135,9 @@ claude plugin list
 
 `✘ failed to load` means no hook is registered and the memory is dead — go back to step 2.
 
-Installing also registers the bundled AnhurDB **MCP tools** via `.mcp.json`. They are independent
-of the memory loop; the loop talks to `ANHUR_URL` through the SDK, not through MCP.
+Installing registers **no** MCP server. The memory loop talks to `ANHUR_URL` through the SDK, not
+through MCP. If you want the AnhurDB MCP tools, add them yourself with the key in the connection
+header: see "Optional: the AnhurDB MCP tools (opt-in)" in the README.
 
 ---
 

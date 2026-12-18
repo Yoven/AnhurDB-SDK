@@ -4,14 +4,13 @@ package core
 //
 // Junior Tip [por que sair do nome de arquivo — as duas falhas que isto mata]:
 // a fila antiga guardava tudo no NOME do arquivo (timestamp-pid-seq.txt) e nada
-// mais. Duas consequências, as duas pagas em produção:
+// mais. Duas consequências:
 //
 //  1. Um chunk que falhava ficava indistinguível de um recém-chegado. O log
-//     repetia "flush still failing ... (retried on every persist)" 52 vezes sem
-//     dizer HÁ QUANTO TEMPO, QUANTAS VEZES, nem POR QUÊ. Quando a chave rotacionou
-//     em 2026-07-14, os chunks anteriores viraram lixo permanente — cada persist
-//     re-tentava com a chave nova algo que só a antiga aceitaria — e ninguém tinha
-//     como perceber, porque o estado não existia em lugar nenhum.
+//     repetia "flush still failing ... (retried on every persist)" sem dizer HÁ
+//     QUANTO TEMPO, QUANTAS VEZES, nem POR QUÊ. Depois de uma rotação de chave, um
+//     chunk que só a chave antiga aceitaria seria re-tentado para sempre, e ninguém
+//     teria como perceber, porque o estado não existia em lugar nenhum.
 //  2. Dois chunks no mesmo instante colidiam de nome e um sobrescrevia o outro em
 //     silêncio (corrigido em 2026-07-04 com nanossegundo+pid+seq — mas a correção
 //     foi tornar a CHAVE mais única, não tornar a escrita atômica).
@@ -26,10 +25,8 @@ package core
 // quebraria a compilação cruzada e exigiria toolchain C em cada plataforma —
 // trocaríamos uma classe de bug por um problema de distribuição.
 //
-// Junior Tip [o arquivo achatado continua sendo o PISO — a lição de 2026-07-30]:
-// hoje o arquivo lossless morreu porque estava atrás da mesma guarda que ele
-// deveria proteger. A regra que saiu disso: a rede de segurança nunca pode
-// depender daquilo que ela protege. Então se o SQLite não abrir — disco cheio,
+// Junior Tip [o arquivo achatado continua sendo o PISO]: a rede de segurança
+// nunca pode depender daquilo que ela protege. Então se o SQLite não abrir — disco cheio,
 // permissão, arquivo corrompido — enqueueMemoryChunk cai para o arquivo .txt de
 // sempre. Um banco indisponível NUNCA pode custar uma memória.
 
@@ -337,26 +334,23 @@ func (store *queueStore) Quarantine(itemID int64, reason string) error {
 // reclaimStaleSendingItems devolve para pending o que ficou preso em "sending"
 // além do timeout — herança de um processo morto no meio do envio.
 //
-// Junior Tip [pode reenviar, e o que REALMENTE acontece então — corrigido
-// 2026-07-31]: se o processo morreu DEPOIS de o servidor gravar mas ANTES de
-// marcar entregue, a reivindicação reenvia. Este comentário dizia que "a
-// consolidação deduplica por checksum" e isso era FALSO: o checksum da
-// consolidação (AnhurAgents/cmd/consolidation/source_hash.go) serve para PULAR
-// uma chamada de LLM quando o conjunto-fonte não mudou — ele nunca funde dois
+// Junior Tip [pode reenviar, e o que REALMENTE acontece então]: se o processo morreu
+// DEPOIS de o servidor gravar mas ANTES de marcar entregue, a reivindicação
+// reenvia. A consolidação NÃO deduplica esse reenvio: o checksum dela serve para
+// PULAR uma chamada de LLM quando o conjunto-fonte não mudou — ele nunca funde dois
 // registros.
 //
 // A proteção real é outra e mora no servidor: CreateRecord tem um curto-circuito
 // de idempotência por (uuid, type, checksum) dentro de ANHUR_DEDUP_WINDOW (30s
-// por padrão), e o /ingest passa por ele (service/ingest.go:157). Isso cobre a
+// por padrão), e o /ingest passa por ele. Isso cobre a
 // rajada — a retentativa em voo de deliverWithRetry, com 300ms/1200ms de espera,
 // cai confortavelmente dentro da janela.
 //
 // O que a janela NÃO cobre é justamente ESTE caminho: um reenvio da fila acontece
 // minutos ou horas depois, muito fora dos 30s, e o servidor o trata como evento
-// distinto legítimo — por decisão explícita dele (record_create.go: "same content
-// outside the window is a LEGITIMATE distinct event and MUST be preserved").
-// Medição de 2026-07-31 no banco real: 3 chunks byte-idênticos duplicados em 120,
-// com 17m04s e 24m42s de intervalo — exatamente esta assinatura.
+// distinto legítimo — por decisão explícita dele: o
+// mesmo conteúdo fora da janela é um evento novo e tem de ser preservado. O
+// resultado possível é um registro duplicado.
 //
 // A escolha continua a mesma e continua certa: duplicar é recuperável, perder não
 // é. Mas ela agora está registrada pelo que é — uma dívida conhecida, não um

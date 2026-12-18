@@ -2,7 +2,7 @@
 
 Official Go client for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
-> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
+> **Alpha, by invitation:** request access at https://anhur.io/#beta. Once invited, create an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 **Zero external dependencies.** Uses only `net/http`, `crypto/sha256`, `encoding/json`, and other stdlib packages.
 

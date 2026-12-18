@@ -20,7 +20,7 @@ CHARSET_MESSAGE = (
 
 @pytest.mark.parametrize(
     "tenant_id",
-    ["", "1a99ce02-e9b6-442a-8c10-d67b9f3446b8_prod", "a" * 133, "1a99ce02-e9b6-442a-8c10-d67b9f3446b8_kaveo-veterinaria-vacinacao-4d7d5ed7_lib"],
+    ["", "11111111-2222-4333-8444-555555555555_prod", "a" * 133, "11111111-2222-4333-8444-555555555555_example-tenant-with-long-name-0a1b2c_lib"],
 )
 def test_valid_tenant_ids_construct(tenant_id: str) -> None:
     connection = HTTPConnection("http://localhost:8080", "key", tenant_id=tenant_id)

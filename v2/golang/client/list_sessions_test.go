@@ -74,7 +74,7 @@ func TestListSessionsBareArrayIsRejected(t *testing.T) {
 // TestListSessionsPaginatesPastDefaultLimit50 proves agents see the full tenant.
 // Server default without query params is limit=50; ListSessions must page with
 // limit=500 until has_more=false so consolidation/planner/judge do not silently
-// stall after the first page (HEL1 bench-1: 356 sessions, 64 still needing work).
+// stall after the first page of a tenant with hundreds of sessions.
 func TestListSessionsPaginatesPastDefaultLimit50(testState *testing.T) {
 	requestOffsets := []string{}
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {

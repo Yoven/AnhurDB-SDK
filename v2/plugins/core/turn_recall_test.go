@@ -46,9 +46,9 @@ func (fake *fakeSearchServer) handler() http.Handler {
 // summary set, content null. It also carries the filter cases: a superseded record,
 // an archived one, one with nothing to display, and a different id repeating a text.
 const liveShapedSearchBody = `{"results":[
- {"record":{"id":47196,"type":"decision","summary":"Adopt per-turn recall via UserPromptSubmit.","created_at":"2026-11-21T10:00:00Z"},"similarity":0.96},
- {"record":{"id":39308,"type":"fact","summary":"The deploy failed past healthy_deadline 8m."},"similarity":0.90},
- {"record":{"id":39317,"type":"risk","summary":"The  deploy failed past healthy_deadline 8m."},"similarity":0.86},
+ {"record":{"id":21,"type":"decision","summary":"Adopt per-turn recall via UserPromptSubmit.","created_at":"2026-11-21T10:00:00Z"},"similarity":0.96},
+ {"record":{"id":22,"type":"fact","summary":"The nightly build ran out of disk space."},"similarity":0.90},
+ {"record":{"id":23,"type":"risk","summary":"The  nightly build ran out of disk space."},"similarity":0.86},
  {"record":{"id":11,"type":"fact","summary":"Superseded fact.","superseded_by":12},"similarity":0.80},
  {"record":{"id":13,"type":"fact","summary":"Archived fact.","archived":true},"similarity":0.79},
  {"record":{"id":14,"type":"episodic","summary":"","content":null},"similarity":0.70}
@@ -87,8 +87,8 @@ func TestCmdTurnRecall(testingContext *testing.T) {
 	}{
 		{name: "new records are injected as hookSpecificOutput", server: &fakeSearchServer{responseBody: liveShapedSearchBody},
 			sessionID: "sess-new", prompt: usefulPrompt, wantOutput: true, wantSearches: 1, wantStateFile: true,
-			wantContains:    []string{"<anhur-memory-turn", "[decision #47196, 2026-11-21] Adopt per-turn recall", "[fact #39308] The deploy failed", "</anhur-memory-turn>"},
-			wantNotContains: []string{"#39317", "Superseded fact", "Archived fact", "#14"}},
+			wantContains:    []string{"<anhur-memory-turn", "[decision #21, 2026-11-21] Adopt per-turn recall", "[fact #22] The nightly build ran out", "</anhur-memory-turn>"},
+			wantNotContains: []string{"#23", "Superseded fact", "Archived fact", "#14"}},
 		{name: "records already shown this session are not injected again", server: &fakeSearchServer{responseBody: liveShapedSearchBody},
 			sessionID: "sess-dedupe", prompt: usefulPrompt, repeatSameTurn: true, wantOutput: false, wantSearches: 2, wantStateFile: true},
 		{name: "a server slower than the budget fails open", server: &fakeSearchServer{responseBody: liveShapedSearchBody, delay: 2 * time.Second},
@@ -101,7 +101,7 @@ func TestCmdTurnRecall(testingContext *testing.T) {
 			sessionID: "sess-garbage", stdin: "not json", wantOutput: false, wantSearches: 0, wantStateFile: false},
 		{name: "no session id still injects, without saving state", server: &fakeSearchServer{responseBody: liveShapedSearchBody},
 			sessionID: "", prompt: usefulPrompt, wantOutput: true, wantSearches: 1, wantStateFile: false,
-			wantContains: []string{"#47196"}},
+			wantContains: []string{"#21"}},
 		{name: "an empty result set injects nothing", server: &fakeSearchServer{responseBody: `{"results":[],"retrieval":{"mode":"balanced"}}`},
 			sessionID: "sess-empty", prompt: usefulPrompt, wantOutput: false, wantSearches: 1, wantStateFile: false},
 	}

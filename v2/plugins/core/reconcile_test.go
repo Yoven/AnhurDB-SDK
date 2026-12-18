@@ -128,8 +128,7 @@ func TestReconciliationRecoversWhatDiedBetweenCursorAndSend(t *testing.T) {
 	// ele começou com confirmado AUSENTE, o que é o mesmo estado de uma sessão antiga
 	// numa instalação que acabou de atualizar. Os dois casos são indistinguíveis pelos
 	// cursores, e escolher errado tem custos assimétricos: tratar migração como crash
-	// reescreve históricos inteiros (dano garantido — aconteceu, 6 chunks duplicados
-	// na memória real), tratar crash como migração perde um buraco raro cujo conteúdo
+	// reescreve históricos inteiros (dano garantido: chunks duplicados), tratar crash como migração perde um buraco raro cujo conteúdo
 	// segue no archive. Por isso a semente vence na PRIMEIRA execução, e a partir daí
 	// o crash volta a ser detectável — que é exatamente o estado montado abaixo.
 	markDeliveryConfirmed(cfg, sessionID, 1)
@@ -313,12 +312,11 @@ func TestMissingArchiveIsNotAnError(t *testing.T) {
 	}
 }
 
-// TestExistingSessionIsNotResentOnFirstRun is the regression test for the incident
-// I caused on 2026-07-31. The confirmed cursor starts at zero, so on an install
+// TestExistingSessionIsNotResentOnFirstRun is a regression test.
+// The confirmed cursor starts at zero, so on an install
 // that was already running, EVERY pre-existing session looked like "archive full,
-// nothing confirmed" and the first persist re-sent its whole history. Six chunks
-// were duplicated in the owner's real memory before 25 more sessions were stopped
-// by hand. Reconciliation, written to prevent loss, became a duplicate factory.
+// nothing confirmed" and the first persist re-sent its whole history.
+// Reconciliation, written to prevent loss, became a duplicate factory.
 func TestExistingSessionIsNotResentOnFirstRun(t *testing.T) {
 	fake := &countingServer{}
 	server := httptest.NewServer(fake.handler())

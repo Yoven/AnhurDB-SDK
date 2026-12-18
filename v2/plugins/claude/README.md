@@ -27,8 +27,8 @@ do.
 The binary **dogfoods the official AnhurDB Go SDK** (`github.com/Yoven/AnhurDB-SDK/v2/golang/v4`), so
 it inherits the SDK's HTTP transport and error handling, and has **zero runtime dependencies** — no
 python, no jq, no curl, and **no Go toolchain** if you install from the marketplace (prebuilt binaries
-ship for macOS and Linux). The marketplace route also registers the AnhurDB **MCP tools** for explicit
-recall/store during a session.
+ship for macOS and Linux). The AnhurDB **MCP tools** are not bundled; they are an
+[opt-in](#optional-the-anhurdb-mcp-tools-opt-in) you add to your own client config.
 
 ## Requirements
 
@@ -54,15 +54,13 @@ way to avoid the plugin. Both produce the **same memory**: same binary, same hoo
 |---|---|---|
 | What you manage | one install | one binary + five hooks |
 | Needs a Go toolchain | no — prebuilt binaries ship | yes |
-| Bundles the MCP tools | yes | no (add `.mcp.json` yourself) |
+| MCP tools | [opt-in](#optional-the-anhurdb-mcp-tools-opt-in) | [opt-in](#optional-the-anhurdb-mcp-tools-opt-in) |
 | Updates | `/plugin update` | you rebuild |
 
 > **If you develop this plugin, run this plugin.** It is tempting to wire the binary directly and skip
 > the marketplace — it has fewer moving parts, and the maintainers are the ones who know how. Do not.
 > The people working on it are the only ones exercising it before customers do; take them off it and
-> nobody is running what ships. That is not hypothetical: this plugin once stopped loading entirely and
-> went unnoticed for hours precisely because its failure was silent and nobody was watching from the
-> outside. Worse, running both at once double-writes every turn and fragments the memory.
+> nobody is running what ships. Worse, running both at once double-writes every turn and fragments the memory.
 
 ### Option A — the plugin (recommended)
 
@@ -75,8 +73,8 @@ In Claude Code:
 
 The `anhur` marketplace manifest is at the repo root, so the GitHub `owner/repo` shorthand works — no
 clone needed. A committed wrapper (`bin/anhur-claude-memory`) auto-selects the right prebuilt binary
-for your OS/arch, so there is **nothing to build**. This also registers the AnhurDB MCP tools via the
-bundled `.mcp.json`.
+for your OS/arch, so there is **nothing to build**. It registers no MCP server; the tools are an
+[opt-in](#optional-the-anhurdb-mcp-tools-opt-in).
 
 Install at **user scope** unless you have a reason not to: this is a *long-term memory*, and scoping it
 to one repository means it forgets everywhere else.
@@ -94,8 +92,7 @@ rules that bite:
 - **A `directory` marketplace reads the live worktree.** Its `.claude-plugin/marketplace.json` must
   exist at the registered path on every load. Move or rename it — an ordinary refactor — and the
   marketplace goes dangling, the plugin stops loading, and **every hook silently stops firing**. No
-  error reaches the session; the memory just quietly stops. That exact failure happened here and went
-  unnoticed for hours. Diagnose it with `claude plugin list` (look for `✘ failed to load`).
+  error reaches the session; the memory just quietly stops. Diagnose it with `claude plugin list` (look for `✘ failed to load`).
 
 Prefer your memory to track *releases* rather than your working tree? Install from GitHub
 (`Yoven/AnhurDB-SDK`) — then a rebase can never touch it.
@@ -160,12 +157,8 @@ That is the whole integration. Details that matter:
 - **Never point a hook at a path inside a git worktree.** A rebase, rename, or branch switch then
   breaks the memory silently. That is why step 1 copies the binary out of the repo.
 
-**4. Want the MCP tools too?** They are independent of the memory loop — add an `.mcp.json` to your
-project (or `~/.claude.json`):
-
-```json
-{ "mcpServers": { "anhurdb": { "type": "http", "url": "https://db.anhur.io/mcp" } } }
-```
+**4. Want the MCP tools too?** They are independent of the memory loop — see
+[the opt-in](#optional-the-anhurdb-mcp-tools-opt-in).
 
 ### Configure the environment
 
@@ -189,15 +182,39 @@ EOF
   lost (it's still there under the old name), it just isn't re-surfaced.
 
 Optional variables (see `.env.example`): `ANHUR_STATE_DIR` (queue/log location, default
-`~/.anhur-claude-memory`), `ANHUR_RECALL_LIMIT` (facts surfaced at recall, default 8), `ANHUR_ARCHIVE`
-(verbatim transcript archive, default on), and **`ANHUR_MCP_URL`** — the MCP endpoint the bundled tools
-connect to (default `https://db.anhur.io/mcp`).
+`~/.anhur-claude-memory`), `ANHUR_RECALL_LIMIT` (facts surfaced at recall, default 8)
+and `ANHUR_ARCHIVE` (verbatim transcript archive, default on).
 
-> **MCP tools on the Desktop app:** `${ANHUR_MCP_URL:-…}` in `.mcp.json` is expanded by the Claude
-> Code **CLI** but **not** the macOS **Desktop app** — there the literal `${ANHUR_MCP_URL}` is sent and
-> the MCP tools fail to connect. On Desktop, edit `.mcp.json` to a hardcoded URL. This only affects the
-> optional MCP tools; the core recall/persist loop (which talks to `ANHUR_URL` via the SDK, not MCP) is
-> unaffected either way.
+### Optional: the AnhurDB MCP tools (opt-in)
+
+The plugin registers **no** MCP server. The memory loop (recall, persist) talks to `ANHUR_URL` through
+the SDK and never uses MCP. A bundled server would only add a connection that needs its own key and
+shows as failed for everyone who has not set one up. If you want the tools for your own explicit use,
+add this to a project `.mcp.json` or to your user config (`~/.claude.json`):
+
+```json
+{
+  "mcpServers": {
+    "anhurdb": {
+      "type": "http",
+      "url": "https://db.anhur.io/mcp",
+      "headers": { "X-API-Key": "${ANHUR_API_KEY}" }
+    }
+  }
+}
+```
+
+- **The key goes in the `X-API-Key` header of the connection.** Set the server up
+  with it: a connection without a key is not supported. The header keeps the key out of the model's context; never paste it into
+  the chat or into a tool argument, because this plugin saves the transcript into AnhurDB.
+- **`${ANHUR_API_KEY}` is read from the environment of the Claude Code process**, not from
+  `~/.anhur-claude-memory/env` (the hooks load that file; Claude Code does not). If Claude Code starts
+  without that variable (an IDE extension, the desktop app), the header goes out empty or literal and
+  the server answers 401. In that case use a `headersHelper` (a command that prints the headers as
+  JSON, so it can read the key from a `0600` file) — see
+  [Claude Code MCP docs](https://code.claude.com/docs/en/mcp).
+- **The macOS Desktop app does not expand `${…}`** at all; there, use a `headersHelper`.
+- This only affects the optional tools. The recall/persist loop is unaffected either way.
 
 ### Start a new session
 
@@ -215,10 +232,9 @@ Every component lives at the **plugin root**; only `plugin.json` goes inside `.c
 | `.claude-plugin/plugin.json` | Manifest: name, version, monitor path | `version` is what invalidates an installed cache — bump it or nothing ships |
 | `hooks/hooks.json` | `SessionStart` → `recall`, `UserPromptSubmit` → `turn-recall`, `Stop` + `SessionEnd` → `persist`, `PreCompact` → `precompact` | the memory loop itself |
 | `bin/` | the engine: a wrapper + one prebuilt binary per OS/arch | a marketplace install needs no Go toolchain |
-| `.mcp.json` | the AnhurDB MCP server (`ANHUR_MCP_URL`) | explicit tool access for *you*, not for the model (see below) |
 | `monitors/monitors.json` | one background monitor: `anhur-memory-health` | makes a memory that stopped saving **visible during the session** |
 | `scripts/anhur-memory-watch.sh` | the monitor: POSIX `sh`, no key, no network | reports on the engine **without going through it** |
-| `scripts/anhur-memory-watch_test.sh` | offline tests for the monitor (`sh scripts/anhur-memory-watch_test.sh`) | the blackout happened in untested code; this part is tested |
+| `scripts/anhur-memory-watch_test.sh` | offline tests for the monitor (`sh scripts/anhur-memory-watch_test.sh`) | an alarm nobody tests is not an alarm |
 | `skills/memory-health/` | `/anhurdb-memory:memory-health` | "is my memory alive right now?", with evidence |
 | `skills/memory-blackout/` | `/anhurdb-memory:memory-blackout` | the outage runbook: five failure classes, one fix each |
 | `skills/memory-recall/` | `/anhurdb-memory:memory-recall` | re-read the memory profile mid-session |
@@ -230,10 +246,14 @@ Deliberately **not** shipped:
 - **`settings.json`** — only the `agent` and `subagentStatusLine` keys are supported there, and this
   plugin ships no agent, so the file would be an empty gesture.
 - **`commands/`** — the legacy flat-file form of skills. New plugins use `skills/`.
-- **Topic-scoped semantic recall as a skill** — every `mcp__anhurdb__*` tool takes `api_key` as a
-  **required argument**, and this plugin persists the transcript *into AnhurDB*: a key in the model's
-  context would be stored in the memory that key protects. A query subcommand on the engine (which
-  holds the key and never prints it) is the honest way to add it.
+- **`.mcp.json`** — removed in 0.3.21. The hooks are the product; the tools went unused, and once the
+  MCP endpoint requires a key on the connection a bundled server would fail (401) for every user who
+  has not exported one. They are an [opt-in](#optional-the-anhurdb-mcp-tools-opt-in).
+- **Topic-scoped semantic recall as a skill** — the `mcp__anhurdb__*` tools take their key either from
+  the MCP connection (the `X-API-Key` header of the opt-in setup, which the plugin no longer ships) or
+  from an `api_key` argument, and this plugin persists the transcript *into AnhurDB*: a key passed as an
+  argument sits in the model's context and would be stored in the memory that key protects. A query
+  subcommand on the engine (which holds the key and never prints it) is the honest way to add it.
 
 Context cost of the surface: about **560 tokens** per session for the three skill descriptions
 (`claude plugin details anhurdb-memory` prints the current number). The monitor costs nothing until
@@ -355,11 +375,9 @@ If it stays empty, Smart Units aren't enabled on your AnhurDB — see
 
 ## Diagnosing: is the memory alive?
 
-> **Why this section exists.** Between 2026-07-18 and 2026-07-30 this plugin saved **nothing**: 743
-> hook invocations, 743 skips, 12,8 days, every run exiting 0 with empty stdout and empty stderr. The
-> proof was sitting in `plugin.log` the entire time — `ANHUR_API_KEY not set — skipping`, 743 times.
-> Nobody read it, because nobody knew this was the thing to read. Two changes came out of that: the
-> engine now [fails loud](#what-each-artifact-proves-and-what-it-does-not), and the monitor above
+> **Why this section exists.** A hook must never break your session, so the engine always
+> exits 0, even when it saved nothing. The exit code therefore proves nothing. Two things cover that: the
+> engine [fails loud](#what-each-artifact-proves-and-what-it-does-not), and the monitor above
 > reads the log so a human doesn't have to. This section is the rest of the answer — how to check,
 > and what each check is worth.
 
@@ -404,7 +422,7 @@ precisely where an API key must never be.
 | --- | --- | --- |
 | **A. Plugin not loaded** | `claude plugin list` shows `✘ failed to load` or nothing, and no new log line at session start | no hook is registered; nothing recalls, nothing saves. Usually a dangling `directory` marketplace |
 | **B. Hooks not firing** | plugin enabled, but a new session adds no log line, while running the binary by hand does | wrong binary path/arch, lost exec bit, or a hand-wired hook fighting the plugin |
-| **C. Key not readable** | `ANHUR_API_KEY not set … MEMORY IS NOT BEING SAVED` in the log | the 2026-07 blackout. Transcripts are still archived to disk; recall is dead until fixed |
+| **C. Key not readable** | `ANHUR_API_KEY not set … MEMORY IS NOT BEING SAVED` in the log | the engine runs but has no key. Transcripts are still archived to disk; recall is dead until fixed |
 | **D. AnhurDB unreachable/rejecting** | `profile failed`, `CreateSession failed`, `flush still failing`, `chunk not delivered`, and `status` showing a backlog | degraded, **not** lost: every persist and every session start retries the queue. `SESSION RECORD LIMIT: session=… limit=… count=…` = that session is full (ADR-0033): kept and retried, but it will not drain until the cap changes |
 | **E. Green but empty** | successful calls in the log, thin `<anhur-memory>` block | `ANHUR_CONTAINER` changed (old memories are under the old name), or Smart Units are off |
 
@@ -549,7 +567,7 @@ next persist / next SessionStart
 
 **`~/.anhur-claude-memory/queue.db`** — the queue, with explicit state per item: `pending`,
 `sending`, `quarantined`, plus `retry_count`, `last_error` and `next_attempt_at`. This replaced
-a scheme that encoded everything in the *file name*, where a chunk failing for ten days looked
+a scheme that encoded everything in the *file name*, where a chunk failing for days looked
 exactly like one queued a second ago.
 
 Rules worth knowing, because each one is a scar:
@@ -643,8 +661,8 @@ claude plugin details anhurdb-memory    # what the installed copy actually expos
 make deploy                             # push this build into the installed plugin's cache (see below)
 ```
 
-The monitor suite is offline on purpose: it builds synthetic `plugin.log` fixtures — including the
-743-skip blackout — and asserts what the monitor says about each. **When `plugins/core/core.go` adds
+The monitor suite is offline on purpose: it builds synthetic `plugin.log` fixtures — including a
+long run of missing-key skips — and asserts what the monitor says about each. **When `plugins/core/core.go` adds
 or renames a failure log line, update `failure_pattern` in `scripts/anhur-memory-watch.sh` in the same
 commit**, or the alarm goes quiet for that failure without anything failing.
 
@@ -659,7 +677,7 @@ turn.
 
 **`make deploy` is a debugging shortcut, not a way to ship.** It hand-copies your fresh binary over the
 installed plugin's cached one, which is handy for a tight edit-run loop — but it *masks* the fact that
-the cache is a **snapshot**: every other file in it (manifest, `.mcp.json`, README) stays stale, and it
+the cache is a **snapshot**: every other file in it (manifest, hooks, README) stays stale, and it
 only truly refreshes on a version bump or a reinstall. Trusting `deploy` is how the installed cache sat
 a month behind the source. To validate what a user will actually get, bump `version` and reinstall.
 
@@ -700,8 +718,9 @@ The surface added around the engine keeps that property:
   emit text matching `NAME=`. They are instructed never to `cat` it and never to echo
   `$ANHUR_API_KEY` — because whatever a session prints is persisted into AnhurDB *and* archived
   verbatim under `~/.anhur-claude-memory/archive/`.
-- **The bundled MCP tools are not usable by the model, on purpose.** Every `mcp__anhurdb__*` tool
-  takes `api_key` as a required argument; supplying one would write the key into the transcript that
-  this plugin saves into the memory the key protects. They are there for *you*, from your own client.
+- **The plugin bundles no MCP tools, on purpose.** A key passed as a tool argument would be written
+  into the transcript that this plugin saves into the memory the key protects. If you
+  [opt in](#optional-the-anhurdb-mcp-tools-opt-in), the key travels in the connection header, never
+  in the model's context.
 - **Treat the archive as sensitive.** It is the verbatim transcript, tool output included. It is a
   recovery source, not something to print into a session.

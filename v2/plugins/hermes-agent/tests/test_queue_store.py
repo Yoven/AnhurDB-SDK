@@ -196,7 +196,7 @@ def test_migration_preserves_order_and_removes_the_files(plugin_modules, tmp_pat
 def test_flat_file_is_the_floor_when_sqlite_cannot_open(
     plugin_modules, tmp_path, monkeypatch
 ):
-    """A lição de 2026-07-30: uma rede de segurança que compartilha modo de falha
+    """Uma rede de segurança que compartilha modo de falha
     com aquilo que protege não é rede. Se o banco não abre, a memória AINDA
     precisa chegar ao disco."""
     queue_module = plugin_modules["queue_store"]

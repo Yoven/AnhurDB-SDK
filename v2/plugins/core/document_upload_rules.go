@@ -17,8 +17,8 @@ import (
 
 // maxDocumentUploadBytes is the largest document uploaded as an attachment.
 //
-// Junior Tip [calibration, measured 2026-12-03]: 332 .md files in the Anhur workspace on
-// 2026-12-03: p50 8 KiB, p95 43 KiB, p99 71 KiB, max 92 KiB. 128 KiB sits above the max of
+// Junior Tip [calibration, measured 2026-12-03]: 332 .md files of one documentation-heavy
+// workspace: p50 8 KiB, p95 43 KiB, p99 71 KiB, max 92 KiB. 128 KiB sits above the max of
 // that sample, so honest notes and specs always fit, while a pasted log or a generated dump
 // named *.txt (megabytes) does not. The cap also bounds what one Stop hook may read into
 // memory and push over the network: 5 uploads x 128 KiB = 640 KiB worst case.

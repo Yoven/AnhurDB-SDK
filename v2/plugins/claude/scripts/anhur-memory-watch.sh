@@ -1,11 +1,9 @@
 #!/bin/sh
 # anhur-memory-watch.sh — the background monitor declared in monitors/monitors.json.
 #
-# WHY THIS EXISTS (2026-07-30): between 2026-07-18 and 2026-07-30 this plugin ran 743 hook
-# invocations and wrote NOTHING to AnhurDB. Every one of those runs appended
-# "ANHUR_API_KEY not set — skipping" to plugin.log and exited 0 with empty stdout/stderr.
-# The evidence was on disk from day one and nobody read it, because no human tails a log
-# file and the model was never shown one. This script is the reader that was missing: it
+# WHY THIS EXISTS: the engine always exits 0, so a hook that saves nothing (for example,
+# no readable API key) leaves its evidence only in plugin.log, and no human tails a log
+# file. This script is the reader: it
 # turns the plugin's own log into notifications INSIDE the session, where the model can see
 # them and tell the user.
 #
@@ -70,7 +68,7 @@ max_notifications="${ANHUR_WATCH_MAX_NOTIFICATIONS:-40}"
 #
 # Junior Tip [match the REAL log lines]: each alternative is copied from a logLine() call in
 # plugins/core/*.go; a guessed one is a net that silently matches nothing. Rename = same commit.
-#   ANHUR_API_KEY not set / MEMORY IS NOT BEING SAVED  → Run(), missing key (the 2026-07 blackout)
+#   ANHUR_API_KEY not set / MEMORY IS NOT BEING SAVED  → Run(), missing key
 #   panic recovered                                    → Run(), recovered panic
 #   profile failed                                     → cmdRecall(), AnhurDB unreachable
 #   transcript not found / cannot read transcript      → cmdPersist(), nothing was persisted
@@ -153,13 +151,12 @@ epoch_from_stamp() {
 # week — the last success is old because nothing ran, not because anything broke. What
 # actually indicates a blackout is the engine RUNNING and never succeeding, so the gap
 # measured here is (newest log line) − (last successful call). An idle machine has no newer
-# lines and stays silent; the 12,8-day blackout had 743 newer lines and would have fired on
-# day one.
+# lines and stays silent; a real blackout keeps adding newer lines and fires.
 assess_log() {
     # Junior Tip [only failures SINCE the last success are news, 2026-07-30]: scanning a fixed
-    # window would re-announce an outage that already healed — the log still holds the 743
-    # lines of the July blackout, and shouting about them at every session start would train
-    # the user to dismiss this monitor, which is precisely how the incident survived. The log
+    # window would re-announce an outage that already healed — the log still holds the
+    # old lines, and shouting about them at every session start would train the user to
+    # dismiss this monitor. The log
     # is append-only, so anything after the last successful AnhurDB call is by definition
     # unresolved, and a problem that is still real keeps writing new lines (flushQueue retries
     # on every persist). Failures older than the last success are history, not an alarm.
@@ -219,7 +216,7 @@ assess_log() {
 #
 # Junior Tip [dedupe by KIND, not by line]: one stuck queue writes one failure line PER CHUNK
 # PER PERSIST. Announcing each would flood the session with the same news, and a flooded
-# channel gets ignored — which is how the incident stayed invisible in the first place.
+# channel gets ignored.
 # Timestamps, paths and numbers are stripped to reduce a line to its kind: the first
 # occurrence speaks, then every Nth, so escalation is still visible.
 stream_notifications() {
@@ -237,7 +234,7 @@ stream_notifications() {
         # inalcancavel), e enquanto existiu ele era o UNICO caminho que burlava as duas
         # protecoes deste laco — o filtro de falha e o teto de notificacoes. Um monitor
         # que pode inundar o modelo e um monitor que sera desligado, e um monitor
-        # desligado nao viu o blackout de 12,8 dias. Toda linha passa pelo filtro e pelo
+        # desligado nao ve nada. Toda linha passa pelo filtro e pelo
         # teto, sem excecao.
         printf '%s\n' "$log_line" | grep -qE "$failure_pattern" || continue
         if [ "$notifications_sent" -ge "$max_notifications" ]; then
@@ -279,8 +276,7 @@ stream_notifications() {
 
 # ── test seam ────────────────────────────────────────────────────────────────
 #
-# Junior Tip [a safety net nobody tests is not a safety net]: the 2026-07 blackout happened
-# in code that had never been exercised by a single test. With ANHUR_WATCH_DEFINE_ONLY=1
+# Junior Tip [a safety net nobody tests is not a safety net]: with ANHUR_WATCH_DEFINE_ONLY=1
 # this file can be sourced for its functions without starting the watch, so the log
 # vocabulary, the calendar math and the alarm rules are all verifiable offline — see
 # scripts/anhur-memory-watch_test.sh.
@@ -292,7 +288,7 @@ fi
 #
 # Junior Tip [a broken watchdog must not be a quiet watchdog]: without this directory the
 # dedupe counters have nowhere to live, and a monitor that looks alive while reporting
-# nothing is the exact shape of the incident it exists to prevent. Say it once and stop.
+# nothing is the exact failure it exists to prevent. Say it once and stop.
 signature_counts_directory=$(mktemp -d "${TMPDIR:-/tmp}/anhur-memory-watch.XXXXXX" 2>/dev/null) || signature_counts_directory=""
 if [ -z "$signature_counts_directory" ]; then
     notify "memory monitor cannot start: no writable temp directory, so $log_file_path is NOT being watched this session. Tell the user."
@@ -310,8 +306,8 @@ trap 'exit 130' INT
 #
 # A fresh install has no plugin.log until the first hook runs, so its absence is normal for a
 # few minutes and must not produce noise. Absence that PERSISTS is the opposite: it means no
-# hook has executed the binary in this session — the invisible failure of 2026-07-16, when
-# the plugin stopped loading and every hook silently stopped with it.
+# hook has executed the binary in this session — an invisible failure: the
+# plugin did not load, and every hook silently stopped with it.
 sleep "$startup_delay_seconds"
 waited_seconds=$startup_delay_seconds
 warned_about_missing_log=0

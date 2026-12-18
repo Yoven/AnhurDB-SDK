@@ -8,10 +8,9 @@ seria descoberta por um cliente, não por nós.
 Junior Tip [por que sair do nome de arquivo]: a fila anterior guardava tudo no
 NOME do arquivo (timestamp-pid-seq.json). Um turno que falhava ficava
 indistinguível de um recém-chegado: sem estado, sem contagem de tentativas, sem
-motivo. Foi assim que 52 chunks ficaram "still failing" indefinidamente do lado
-do Claude, e assim que a rotação de chave de 2026-07-14 deixou órfãos que ninguém
-conseguia diagnosticar. Com estado explícito, "o que está preso e por quê" vira
-uma pergunta com resposta.
+motivo. Um chunk gravado com uma chave já rotacionada ficaria em "still failing"
+para sempre, sem que ninguém pudesse diagnosticar. Com estado explícito, "o que
+está preso e por quê" vira uma pergunta com resposta.
 
 Junior Tip [sqlite3 é STDLIB, e isso não é detalhe]: o host do Hermes engole
 falhas de import em ``logger.debug``. Um plugin que dependesse de um pacote
@@ -20,9 +19,8 @@ memória" sem nenhuma pista. Nada aqui importa fora da biblioteca padrão.
 
 Junior Tip [o arquivo achatado continua sendo o PISO]: se o SQLite não abrir
 (disco cheio, permissão, arquivo corrompido), tudo cai para o ``DurableTurnQueue``
-de sempre. A lição de 2026-07-30 foi exatamente essa: a rede de segurança nunca
-pode depender daquilo que ela protege — o arquivo lossless morreu porque estava
-atrás da mesma guarda que deveria compensar.
+de sempre. A regra: a rede de segurança nunca pode depender daquilo que ela
+protege.
 """
 
 from __future__ import annotations
@@ -323,8 +321,8 @@ class StateQueue:
         É a conversa — entregar o turno 7 antes do 5 escreve a conversa errada e
         nenhuma consolidação conserta. Entre sessões diferentes não há ordem a
         preservar, e bloquear tudo seria pior: uma rejeição permanente numa sessão
-        (HTTP 409 "session has reached the maximum of 500 records" — o caso real de
-        2026-07-03) travaria a fila inteira para sempre.
+        (HTTP 409 "session has reached the maximum of 500 records")
+        travaria a fila inteira para sempre.
         """
         if not self.available:
             return self.floor.drain(send_turn)
@@ -380,21 +378,18 @@ class StateQueue:
     def _reclaim_stale_sending(self) -> None:
         """Devolve para pending o que ficou em "sending" além do timeout.
 
-        Junior Tip [pode reenviar, e o que REALMENTE acontece então — corrigido
-        2026-07-31]: se o processo morreu DEPOIS de o servidor gravar mas ANTES de
-        marcar entregue, isto reenvia. Este comentário dizia que "a consolidação
-        deduplica por checksum" e isso era FALSO: aquele checksum
-        (AnhurAgents/cmd/consolidation/source_hash.go) existe para PULAR uma chamada
-        de LLM quando o conjunto-fonte não mudou — ele nunca funde dois registros.
+        Junior Tip [pode reenviar, e o que REALMENTE acontece então]: se o processo
+        morreu DEPOIS de o servidor gravar mas ANTES de marcar entregue, isto
+        reenvia. A consolidação NÃO deduplica esse reenvio: o checksum dela existe para PULAR uma chamada de LLM quando o
+        conjunto-fonte não mudou — ele nunca funde dois registros.
 
         A proteção real mora no servidor: CreateRecord tem idempotência por
         (uuid, type, checksum) dentro de ANHUR_DEDUP_WINDOW (30s por padrão) e o
-        /ingest passa por ela (service/ingest.go:157). Isso cobre a rajada — a
+        /ingest passa por ela. Isso cobre a rajada — a
         retentativa em voo de deliver_with_retry, com 0,3s/1,2s de espera, cai dentro
         da janela. NÃO cobre este caminho: um reenvio da fila chega minutos depois,
         fora dos 30s, e o servidor o trata como evento distinto legítimo, por decisão
-        explícita dele. Medição de 2026-07-31 no banco real: 3 chunks byte-idênticos
-        duplicados em 120, com 17m e 24m de intervalo — esta assinatura.
+        explícita dele. O resultado possível é um registro duplicado.
 
         A escolha continua certa: duplicar é recuperável, perder não é. Mas agora
         está registrada pelo que é — dívida conhecida, não problema resolvido por

@@ -114,8 +114,8 @@ def test_a_number_inside_an_id_is_not_read_as_a_status_code(retry_module):
 
 
 def test_terminality_label_separates_the_two_failures(retry_module):
-    """A distinção que custou 10 dias: no log antigo, "still failing" cobria tanto
-    o banco fora do ar quanto uma rejeição permanente."""
+    """O log precisa separar o banco fora do ar (se resolve sozinho) de uma
+    rejeição permanente (não se resolve)."""
     down = retry_module.deliver_with_retry(
         lambda: (_ for _ in ()).throw(ConnectionError("refused")), sleep=_no_sleep
     )

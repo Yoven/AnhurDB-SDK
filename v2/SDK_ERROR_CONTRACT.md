@@ -192,8 +192,7 @@ linguagens têm exatamente essa forma de armadilha.
 
 Um 409 **não** é como os outros. "A sessão está cheia" é uma recusa que nunca
 melhora repetindo na mesma sessão, e um cliente que só vê `HTTP 409` não a
-distingue de um conflito qualquer — foi assim que uma sessão cheia passou 10 dias
-parecendo queda no plugin de memória. Os três SDKs agora levantam um erro
+distingue de um conflito qualquer nem de uma queda temporária. Os três SDKs levantam um erro
 **tipado**, subclasse do erro de 409 que já existia (nenhum `catch` antigo quebra):
 
 | SDK | Tipo | Campos |
@@ -414,7 +413,7 @@ Um por SDK, tabela única, sem servidor:
 5. 503 → `kind=unavailable`, `retryable=true`
 6. timeout → `kind=timeout`, `retryable=true`, `status` **ausente**, **`message` não-vazia** (regressão do defeito nº 1)
 7. conexão recusada → `kind=transport`, `retryable=true`, `status` ausente
-8. corpo de erro contendo `10.20.1.2:19090` → o endereço **não** aparece em `message`
+8. corpo de erro contendo `192.0.2.10:19090` → o endereço **não** aparece em `message`
 9. 409 de sessão cheia — corpo estruturado → erro tipado de limite de sessão, `retryable=false`, mensagem idêntica nos três; corpo só-frase sem `code`, ou com `code` e campo ausente/nulo/de outro tipo → 409 genérico; um 409 qualquer continua genérico (`session_limit_test.go`, `test_session_record_limit.py`, `session_record_limit.test.ts`)
 10. Recusas L2 (colisão 409 com `code` em toda porta; a frase sem `code` — em 409 ou 400 — é o erro genérico; upload 503 = unavailable comum, upload ambíguo 409, delete parcial 500 com pernas além do excerto) — tipadas, e um 409 genérico/sessão cheia continua o que era (`scope_errors_test.go`, `test_record_scope.py`, `record_scope.test.ts`)
 

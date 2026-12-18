@@ -1,9 +1,8 @@
 #!/bin/sh
 # anhur-memory-verify.sh — one command, one question: IS THE MEMORY WORKING RIGHT NOW?
 #
-# WHY THIS EXISTS (2026-07-30): between 2026-07-18 and 2026-07-30 this plugin ran 743 hook
-# invocations and wrote NOTHING to AnhurDB. Every single run exited 0, with empty stdout and
-# empty stderr. Everything that "checks a process" would have reported success for 12,8 days.
+# WHY THIS EXISTS: a hook must never break the session, so the engine exits 0 even when it
+# wrote NOTHING to AnhurDB. Anything that "checks a process" would report success.
 #
 # So this script never asks "did it exit 0". It asks "what CHANGED": a record written and
 # read back, a config line the binary itself logged, a checksum, a file count. The exit code
@@ -182,7 +181,7 @@ json_string_after() {
 # spaces, environment wins) is reproduced here ONLY so the read-back step can authenticate.
 # The CONFIG verdict in step 2 is decided exclusively by the binary's own log line, never by
 # this parser — otherwise a divergence between the two would let the script certify a config
-# the engine cannot actually read, which is exactly how the July blackout stayed invisible.
+# the engine cannot actually read.
 env_file_value() {
     [ -r "$1" ] || return 1
     while IFS= read -r raw_line || [ -n "$raw_line" ]; do
@@ -277,7 +276,7 @@ fi
 #
 # Junior Tip [probe the INSTALLED copy, compare against the source]: the hooks run the snapshot
 # in ~/.claude/plugins/cache, never the worktree. Testing the source would answer a question
-# nobody asked and would have passed happily during the July blackout. The source is read for
+# nobody asked and would pass while the installed copy is broken. The source is read for
 # exactly one purpose: telling the owner that the snapshot is behind it.
 real_state_dir="${ANHUR_STATE_DIR:-$HOME/.anhur-claude-memory}"
 real_log_path="$real_state_dir/plugin.log"
@@ -328,8 +327,7 @@ else
 fi
 
 # `claude plugin list` is the only source that reports a plugin that FAILED TO LOAD — the JSON
-# on disk still looks perfectly installed in that case, which is what made the 2026-07-16
-# dangling-marketplace outage invisible for hours.
+# on disk still looks perfectly installed in that case.
 plugin_list_output="$work_dir/plugin-list.txt"
 if command -v claude >/dev/null 2>&1; then
     run_with_timeout 90 claude plugin list 2>/dev/null | strip_ansi >"$plugin_list_output"
@@ -472,8 +470,8 @@ if [ -z "$engine_path" ]; then
         "fix step 1 first"
 else
     # 2a. No key anywhere. The engine MUST shout on stderr. A silent exit here means the
-    # installed binary predates the 2026-07-30 fail-loud fix, and a future blackout would be
-    # just as invisible as the last one — that is a defect even while memory happens to work.
+    # installed binary predates the fail-loud behaviour, and a missing key would be
+    # invisible — that is a defect even while memory happens to work.
     nokey_state_dir="$work_dir/nokey"
     mkdir -p "$nokey_state_dir"
     env -u ANHUR_API_KEY \
@@ -543,9 +541,9 @@ else
         fi
     fi
 
-    # A key exported in the caller's shell explains the cruellest symptom of the July blackout:
-    # 187 successes interleaved with 743 skips, because a manual run inherited a key the hook
-    # never saw. Say it out loud so nobody debugs the wrong machine state again.
+    # A key exported in the caller's shell explains a confusing symptom: manual runs succeed
+    # while hooks skip, because the manual run inherited a key the hook never sees.
+    # Say it out loud so nobody debugs the wrong machine state.
     if [ -n "${ANHUR_API_KEY:-}" ]; then
         record_info "ANHUR_API_KEY is also exported in this shell — irrelevant to hooks, which never see it (this test unset it)"
     fi
@@ -804,8 +802,8 @@ if [ ! -f "$real_log_path" ]; then
     record_warn "no $real_log_path — no hook has ever run the engine on this machine" \
         "start a NEW Claude Code session, then re-run this script"
 else
-    # Only failures AFTER the last success are unresolved; older ones are history. The July
-    # blackout's 743 lines are still in this log, and re-announcing them forever would train
+    # Only failures AFTER the last success are unresolved; older ones are history. They
+    # stay in this log, and re-announcing them forever would train
     # the owner to ignore the one report that matters.
     last_success_line_number=$(grep -n -E "$success_pattern" "$real_log_path" 2>/dev/null | tail -n 1 | cut -d: -f1)
     if [ -n "$last_success_line_number" ]; then
@@ -828,7 +826,7 @@ else
 
     # Junior Tip [the one class every other check misses: a hook that never fires]: install,
     # config, network, write and read-back can all be green while Claude Code simply never calls
-    # the engine — that is the 2026-07-16 shape, and it leaves no trace anywhere except in what
+    # the engine — and that leaves no trace anywhere except in what
     # DID NOT happen. It is detectable indirectly: Claude Code rewrites a session transcript on
     # every turn, and the engine appends at least its `config:` line on every invocation, so
     # recent transcript activity with a frozen plugin.log means the hooks are not running.

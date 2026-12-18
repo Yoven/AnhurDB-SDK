@@ -76,8 +76,8 @@ func (c *HTTPConnection) handleResponse(resp *http.Response, requestPath string)
 		// Junior Tip [one 409 is not like the others, 2026-11-20]: a full
 		// session (ADR-0033) is a refusal that NEVER heals by retrying the same
 		// session, while other conflicts are ordinary contract errors. Callers
-		// that only see "HTTP 409" cannot tell the two apart, which is how a
-		// full session once looked like a transient outage for ten days. The
+		// that only see "HTTP 409" cannot tell the two apart, so a
+		// full session would look like a transient outage. The
 		// typed error still unwraps to the same *APIError, so code that already
 		// branches on StatusCode == 409 keeps working unchanged.
 		if limitErr := sessionRecordLimitFromResponse(resp.StatusCode, body); limitErr != nil {

@@ -3,7 +3,7 @@ package core
 // config.go — a IDENTIDADE e a configuração do plugin: o que difere entre claude
 // e hermes (Config), o que vem do ambiente (config/loadConfig) e os helpers de
 // env. Um domínio: "quem eu sou e como fui configurado". O carregamento do
-// arquivo env (a lição do blackout) mora em envfile.go. Regra do corte (CLAUDE.md).
+// arquivo env mora em envfile.go. Regra do corte (CLAUDE.md).
 
 import (
 	"os"
@@ -58,9 +58,9 @@ type config struct {
 
 	// Diagnóstico do carregamento de configuração — ver envfile.go.
 	// Junior Tip [nunca guardam o VALOR da chave]: keySource diz de ONDE a chave
-	// veio (environment | file | missing) para o log. O blackout de 12,8 dias foi
-	// invisível porque nada registrava isso: a mesma invocação podia funcionar ou
-	// pular dependendo do shell que a lançou, e o log não distinguia os casos.
+	// veio (environment | file | missing) para o log. Sem isso a
+	// mesma invocação pode funcionar ou pular dependendo do shell que a lançou, e o
+	// log não distingue os casos.
 	keySource   string
 	envFilePath string
 	envFileVars int
@@ -72,10 +72,9 @@ type config struct {
 func loadConfig(plugin Config) config {
 	stateDir := envOr("ANHUR_STATE_DIR", filepath.Join(homeDir(), plugin.StateDirName))
 
-	// Junior Tip [ler o próprio arquivo, não confiar no shell — 2026-07-30]: os
+	// Junior Tip [ler o próprio arquivo, não confiar no shell]: os
 	// hooks fazem `. <stateDir>/env`, mas sourcing sem `export` cria variável de
-	// SHELL que o processo filho não herda. Foi assim que o plugin passou 12,8
-	// dias com 743 skips consecutivos e zero persists, em silêncio. Carregar o
+	// SHELL que o processo filho não herda. Carregar o
 	// arquivo aqui torna o binário autocontido: funciona sob qualquer executor de
 	// hook, em qualquer shell, e o carregamento vira código testável. Ver
 	// envfile.go para o formato aceito e a regra de precedência.
@@ -93,9 +92,9 @@ func loadConfig(plugin Config) config {
 	loaded := config{
 		apiKey: resolvedAPIKey,
 		// keySource / envFileNote alimentam o log de diagnóstico — NUNCA o valor
-		// da chave. Foi a precedência do ambiente herdado do terminal que produziu
-		// 187 sucessos intercalados e mascarou a falha; sem registrar a fonte, o
-		// próximo diagnóstico volta a ser adivinhação.
+		// da chave. O ambiente vence o arquivo, então uma chave herdada do terminal
+		// pode esconder um arquivo env quebrado; sem registrar a fonte, o
+		// diagnóstico vira adivinhação.
 		keySource:   apiKeySource(apiKeyWasAlreadyInEnvironment, resolvedAPIKey),
 		envFilePath: envFilePath,
 		envFileVars: injectedCount,

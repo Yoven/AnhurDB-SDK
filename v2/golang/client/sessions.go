@@ -21,8 +21,8 @@ const listSessionsPageLimit = 500
 //
 // Junior Tip [paginate past default 50]: the server defaults limit=50 for MCP
 // token budgets. Agents need the full tenant, so we request limit=500 and follow
-// has_more/next_offset until the last page. Skipping pagination left consolidation
-// scanning only ~4 of 64 sessions that still needed work on HEL1 bench-1.
+// has_more/next_offset until the last page. Without pagination a caller sees only
+// the first page and takes it for the whole tenant.
 func (m *Memory) ListSessions(ctx context.Context) ([]SessionStats, error) {
 	if m.conn == nil {
 		return nil, ErrEmptyAPIKey

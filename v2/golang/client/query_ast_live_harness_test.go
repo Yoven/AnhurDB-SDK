@@ -66,8 +66,7 @@ type astLiveHarness struct {
 }
 
 // astWireOutputPath is where phase 3 expects the byte-for-byte comparison input.
-const astWireOutputPath = "/tmp/claude-1000/-home-junior-Projects-yoven-Anhur/" +
-	"e352e771-a074-42d0-a82e-a6151ebb7083/scratchpad/ast/go_wire.jsonl"
+var astWireOutputPath = filepath.Join(os.TempDir(), "anhur-ast-wire", "go_wire.jsonl")
 
 // newASTLiveHarness wires the SDK to production through the capturing proxy.
 //

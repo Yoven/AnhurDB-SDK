@@ -23,9 +23,9 @@ func TestValidateTenantIDHeaderRule(t *testing.T) {
 		expectedMessage string
 	}{
 		{"empty means not configured", "", ""},
-		{"uuid composite", "1a99ce02-e9b6-442a-8c10-d67b9f3446b8_prod", ""},
+		{"uuid composite", "11111111-2222-4333-8444-555555555555_prod", ""},
 		{"exactly 133", strings.Repeat("a", 133), ""},
-		{"incident library store (78)", "1a99ce02-e9b6-442a-8c10-d67b9f3446b8_kaveo-veterinaria-vacinacao-4d7d5ed7_lib", ""},
+		{"composite library store (77)", "11111111-2222-4333-8444-555555555555_example-tenant-with-long-name-0a1b2c_lib", ""},
 		{"slash would be stripped server-side", "acme/prod", charsetMessage},
 		{"space", "acme prod", charsetMessage},
 		{"crlf injection", "bad\r\nInjected: true", charsetMessage},

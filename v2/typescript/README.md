@@ -2,7 +2,7 @@
 
 TypeScript SDK for [AnhurDB](https://anhur.io) — cognitive memory for AI agents.
 
-> **Open Beta:** get an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
+> **Alpha, by invitation:** request access at https://anhur.io/#beta. Once invited, create an API key in [ControlPlane](https://app.anhur.io/app), then point the SDK at `https://db.anhur.io` (default).
 
 Zero runtime dependencies. Requires Node 18+ (also Deno and Bun with Node compatibility; the container tag uses `node:crypto`). Not supported on Cloudflare Workers or browsers: the package reads `process.env` at load and imports `node:fs/promises` for export downloads.
 

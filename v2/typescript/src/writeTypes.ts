@@ -33,8 +33,7 @@ export interface AddOptions {
    * three SDKs expose the identical capability — `add(text, {score, type,
    * metadata})`. The SDK merges it into the canonical
    * `{"container_tag": "..."}` envelope before sending so it never
-   * overwrites the container tag (see the 2026-05-22 metadata corruption
-   * incident). Server stores `metadata` as a JSON string.
+   * overwrites the container tag. Server stores `metadata` as a JSON string.
    */
   metadata?: Record<string, unknown>;
   /**

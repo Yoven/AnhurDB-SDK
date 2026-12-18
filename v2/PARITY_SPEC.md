@@ -4,7 +4,7 @@
 removal, see "4.0.0 — legacy removal" below. Python, TypeScript, and Go expose the same
 `Memory` API. This document is the public contract; deviations are bugs.
 
-**Open Beta endpoint:** `https://db.anhur.io` (default in all three SDKs).
+**Alpha endpoint:** `https://db.anhur.io` (default in all three SDKs).
 
 ## Principles
 

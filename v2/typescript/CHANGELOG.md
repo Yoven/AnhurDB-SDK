@@ -683,6 +683,6 @@ _Generated at 2026-07-15T01:21:22Z from `770a36dca15f3c1129b7e2a7618f27acb61eb38
 ## 2.0.0
 
 - Initial v2 release: unified `Memory` API parity across Python, TypeScript, and Go.
-- Open Beta default endpoint: `https://anhurdb.yoven.ai`.
+- Alpha default endpoint: `https://anhurdb.yoven.ai`.
 - Full MCP-aligned surface: search, query AST, manifests, entities, uploads, temporal versioning.
 

@@ -11,8 +11,8 @@
 # WHY THIS EXISTS (2026-07-30): the same three rules are implemented twice, in two
 # languages — core/ (Go, shipped as anhur-claude-memory and anhur-hermes-memory) and
 # hermes-agent/ (Python, loaded by the Hermes Agent). Two implementations of one rule
-# drift, and they drift in SILENCE: the same class of failure as the 12,8-day blackout,
-# where the plugin ran 743 times, skipped 743 times and exited 0 every time. This is the
+# drift, and they drift in SILENCE: a plugin that saves nothing
+# still exits 0. This is the
 # same rule the project already applies to the three SDKs (Go/Python/TS ship every method
 # and every bugfix together).
 #

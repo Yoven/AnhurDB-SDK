@@ -27,7 +27,7 @@ function assertRefused(run: () => unknown, message: string): void {
 }
 
 describe("tenantId validation", () => {
-  for (const tenantId of ["1a99ce02-e9b6-442a-8c10-d67b9f3446b8_prod", "a".repeat(133), "1a99ce02-e9b6-442a-8c10-d67b9f3446b8_kaveo-veterinaria-vacinacao-4d7d5ed7_lib"]) {
+  for (const tenantId of ["11111111-2222-4333-8444-555555555555_prod", "a".repeat(133), "11111111-2222-4333-8444-555555555555_example-tenant-with-long-name-0a1b2c_lib"]) {
     it(`accepts ${tenantId.slice(0, 20)}…`, () => {
       assert.equal(buildRequestHeaders("key", tenantId)["X-Tenant-ID"], tenantId);
     });

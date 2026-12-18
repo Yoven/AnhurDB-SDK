@@ -13,10 +13,8 @@ Work down the list, state which class matched, and stop at the first match.
 > echo `$ANHUR_API_KEY`. Everything printed here lands in the transcript, and the transcript
 > is saved into AnhurDB and archived verbatim on disk. Inspect names and permissions only.
 
-> **This is why blackouts last.** On 2026-07-30 it was found that this plugin had saved
-> **nothing for 12,8 days**: 743 hook runs, 743 skips, every one exiting 0 with empty stdout
-> and empty stderr. The evidence was in `plugin.log` the whole time. Nothing here is
-> hypothetical — each class below has actually happened.
+> **This is why blackouts last.** The engine always exits 0, even when it saved nothing,
+> so the only evidence is in `plugin.log`. Read the log, never the exit code.
 
 ## Class A — the plugin is not loaded
 
@@ -33,7 +31,7 @@ tail -n 5 ~/.anhur-claude-memory/plugin.log
 Causes, most common first:
 - **A dangling `directory` marketplace.** That source reads the *live worktree*: rename or
   move `.claude-plugin/marketplace.json` and the plugin stops loading (`failed to load:
-  cache-miss`). This happened on 2026-07-16 and went unnoticed for hours.
+  cache-miss`).
 - **The install is a snapshot.** Editing the plugin source changes nothing about what runs.
   A change ships only with `make release-binaries` + a bumped `version` in
   `.claude-plugin/plugin.json` + a reinstall; the version is what invalidates the cache.
@@ -64,7 +62,7 @@ both** — duplicate hooks double-write every turn and fragment the memory.
 
 ## Class C — the hooks fire, but the key is not readable
 
-This is the 2026-07-18 → 2026-07-30 blackout.
+The engine runs on every hook, finds no key, and saves nothing.
 
 **Discriminator**: `plugin.log` contains, at the timestamp of a session start or a turn:
 

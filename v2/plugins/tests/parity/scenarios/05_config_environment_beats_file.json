@@ -1,7 +1,7 @@
 {
   "name": "05_config_environment_beats_file",
   "rule": "config",
-  "why": "A variable already present in the process environment must never be overwritten by the file. That is what keeps `ANHUR_URL=... <plugin> recall` working for CI and one-off overrides. It is also the precedence that MASKED the 12,8-day blackout (187 interleaved successes whenever the key happened to be exported), which is why both plugins must report the SOURCE of the key, not just the key.",
+  "why": "A variable already present in the process environment must never be overwritten by the file. That is what keeps `ANHUR_URL=... <plugin> recall` working for CI and one-off overrides. It is also the precedence that can MASK a broken file (runs succeed whenever the key happens to be exported), which is why both plugins must report the SOURCE of the key, not just the key.",
   "given": {
     "env_file_location": "state_dir",
     "env_file_lines": [

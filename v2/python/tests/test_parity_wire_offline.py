@@ -91,10 +91,10 @@ class TestProfileTag:
     @pytest.mark.asyncio
     async def test_explicit_tag_reaches_the_wire(self) -> None:
         memory = _memory({"static": {}, "dynamic": {}, "stats": {}})
-        await memory.profile("hermes-1")
+        await memory.profile("agent-two")
         _, path, params, _ = memory._connection.last  # type: ignore[attr-defined]
         assert path == "/api/v1/profile"
-        assert params == {"tag": "hermes-1"}
+        assert params == {"tag": "agent-two"}
 
     @pytest.mark.asyncio
     async def test_default_tag_is_the_clients_own(self) -> None:

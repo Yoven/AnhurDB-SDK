@@ -9,9 +9,7 @@
 The plugin's `persist` path deliberately filters what it sends to AnhurDB: it keeps
 user/assistant **text** and **compact tool calls** (input truncated to 200 chars), and
 **drops** thinking blocks and tool results. That filter is correct for the cortex — the
-extraction pipeline (LLM) should not be flooded with bash output or internal reasoning,
-which is exactly what caused the documented `max_session_records=500` incident and Ollama
-saturation.
+extraction pipeline (LLM) should not be flooded with bash output or internal reasoning.
 
 The user wants a **complete verbatim record** of every session — thinking + full,
 untruncated tool I/O — preserved durably and retrievably, **without** changing what the

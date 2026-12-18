@@ -3,11 +3,10 @@ package core
 // queue_bridge.go — liga a fila com estado (queue_store.go) ao motor, SEM abrir
 // mão do piso de arquivo achatado.
 //
-// Junior Tip [a rede de segurança não pode depender do que ela protege]: esta é
-// a lição que custou 12,8 dias de memória em julho de 2026. O arquivo lossless
-// existia, mas estava atrás da MESMA guarda de chave que ele deveria compensar —
-// então falhou exatamente quando era necessário. Aqui a regra é aplicada
-// literalmente: se o SQLite não abrir (disco cheio, permissão, arquivo
+// Junior Tip [a rede de segurança não pode depender do que ela protege]: um
+// arquivo lossless atrás da MESMA guarda de chave que ele deveria compensar
+// falha exatamente quando é necessário. Aqui a regra é aplicada literalmente:
+// se o SQLite não abrir (disco cheio, permissão, arquivo
 // corrompido), queueChunk volta a escrever o .txt de sempre e flushQueue volta a
 // drenar .txt. Um banco indisponível NUNCA pode custar uma memória.
 //
@@ -16,7 +15,7 @@ package core
 // conversa — entregar o turno 7 antes do 5 escreve a conversa errada e nenhuma
 // consolidação conserta. Entre sessões diferentes não há ordem a preservar, e
 // bloquear tudo seria pior: uma rejeição permanente numa sessão (HTTP 409
-// "session has reached the maximum of 500 records" — o caso real de 2026-07-03)
+// "session has reached the maximum of 500 records" — sessão cheia)
 // travaria a fila inteira para sempre.
 
 import (

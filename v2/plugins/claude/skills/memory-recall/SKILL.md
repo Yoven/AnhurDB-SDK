@@ -26,9 +26,8 @@ Then:
 2. **Report what the block warns about.** If it opens with an *Unpersisted backlog* or
    *Quarantined chunks* section, tell the user in this reply — those sections exist because
    a log file reaches nobody. Quarantined chunks never resolve themselves.
-3. **Report failure honestly — and do not read the exit code.** The engine ALWAYS exits 0
-   (core.go:172-179). That is the exact shape of the 2026-07 blackout: 743 consecutive
-   failures, every one of them a clean exit. Exit status proves nothing here.
+3. **Report failure honestly — and do not read the exit code.** The engine ALWAYS exits 0,
+   even when it recalled or saved nothing. Exit status proves nothing here.
 
    So when no `<anhur-memory>` block is printed, never report "empty memory". Read
    `tail -n 3 ~/.anhur-claude-memory/plugin.log` and say which line explains it:

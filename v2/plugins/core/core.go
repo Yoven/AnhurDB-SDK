@@ -79,10 +79,9 @@ func Run(args []string, plugin Config) {
 		cmdStatus(cfg, os.Stdout)
 		return
 	}
-	// Junior Tip [a chave ausente agora GRITA, e o arquivo é salvo antes —
-	// 2026-07-30]: esta guarda produziu 743 skips consecutivos em 12,8 dias com
-	// exit 0, stdout vazio e stderr vazio. Duas coisas mudaram, e as duas são o
-	// ponto:
+	// Junior Tip [a chave ausente agora GRITA, e o arquivo é salvo antes]:
+	// sair com 0, stdout vazio e stderr vazio esconderia a falha. Duas regras, e as
+	// duas são o ponto:
 	//
 	//  1. A mensagem vai também para o STDERR, que o Claude Code mostra. Um plugin
 	//     que não pode cumprir sua única função tem de ser visível — "never crash

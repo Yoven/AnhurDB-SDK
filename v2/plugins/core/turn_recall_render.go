@@ -129,8 +129,8 @@ func renderTurnBlockWithNote(container string, candidates []turnCandidate, limit
 
 // renderTurnLine renders one memory as "- [type #id, YYYY-MM-DD] text\n".
 //
-// Junior Tip [the date is load-bearing]: the live tenant holds "healthy_deadline is
-// 8 minutes" next to a later "the owner decided the healthy_deadline is 15 minutes".
+// Junior Tip [the date is load-bearing]: a tenant can hold "the report is due on
+// Monday" next to a later "the report is now due on Friday".
 // Without dates the model cannot tell which one is current; with them it can.
 func renderTurnLine(candidate turnCandidate, itemMaxRunes int) string {
 	var labelParts []string

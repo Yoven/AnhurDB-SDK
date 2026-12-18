@@ -39,9 +39,8 @@ const maxDeliveryAttempts = 3
 var deliveryRetryBackoff = []time.Duration{0, 300 * time.Millisecond, 1200 * time.Millisecond}
 
 // deliveryOutcome descreve como uma entrega terminou. Existe para o chamador poder
-// LOGAR a diferença entre "o banco não respondeu 3 vezes" e "o banco recusou" —
-// eram indistinguíveis no log antigo, e foi por isso que uma rejeição permanente
-// (HTTP 409) passou 10 dias parecendo uma queda temporária.
+// LOGAR a diferença entre "o banco não respondeu 3 vezes" e "o banco recusou":
+// sem ela, uma rejeição permanente (HTTP 409) parece uma queda temporária.
 type deliveryOutcome struct {
 	err          error
 	attemptsMade int
@@ -73,12 +72,11 @@ func deliverWithRetry(ctx context.Context, attemptDelivery func() error) deliver
 	return deliveryOutcome{err: lastErr, attemptsMade: maxDeliveryAttempts}
 }
 
-// terminalityLabel dá ao log a palavra que faltava.
+// terminalityLabel diz no log se a falha é temporária ou definitiva.
 //
-// Junior Tip [a distinção que custou 10 dias]: no log antigo, "flush still
-// failing" cobria tanto o banco fora do ar quanto uma rejeição permanente. São
-// situações opostas — uma se resolve sozinha, a outra nunca — e quem lia o log não
-// tinha como separá-las. Um HTTP 409 ficou 10 dias parecendo uma queda temporária.
+// Junior Tip [a distinção que o log precisa fazer]: "still failing" sozinho cobre
+// tanto o banco fora do ar quanto uma rejeição permanente. São situações opostas —
+// uma se resolve sozinha, a outra nunca — e quem lê o log precisa separá-las.
 func terminalityLabel(terminal bool) string {
 	if terminal {
 		return "server refused; retrying would not help"

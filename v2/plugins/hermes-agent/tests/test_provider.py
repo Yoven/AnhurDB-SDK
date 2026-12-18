@@ -1,7 +1,7 @@
 """End-to-end provider tests against a fake AnhurDB HTTP server.
 
 These exercise the real ``anhurdb`` SDK over real sockets, so a transport
-regression in the SDK (like the 2026-07-30 truncated-body bug that made search
+regression in the SDK (for example a truncated body that makes a search
 return ``[]`` with no error) shows up here instead of in production memory.
 """
 

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "anhurdb": {
-      "type": "http",
-      "url": "${ANHUR_MCP_URL:-https://db.anhur.io/mcp}"
-    }
-  }
-}

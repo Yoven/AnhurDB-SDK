@@ -31,9 +31,8 @@ _is_memory_provider_dir(v2/plugins/hermes) = False
 ```
 
 It could never have been loaded by the Hermes Agent, in any configuration.
-Worse, its hooks used `. $HOME/.anhur-hermes-memory/env` — the exact sourcing
-pattern that caused the 12.8-day silent blackout in the Claude Code plugin
-(743 hook invocations, 743 skips, exit 0, empty stderr).
+Worse, its hooks used `. $HOME/.anhur-hermes-memory/env` — a sourcing
+pattern that silently loses the key when a line has no `export`.
 
 **Do not install `v2/plugins/hermes/` into Hermes.** This directory
 (`v2/plugins/hermes-agent/`) is a real Python `MemoryProvider` and is the only
@@ -99,8 +98,7 @@ both lines at the top — `HERMES_HOME` and `scanned dir`. When in doubt, run it
 first and install into the `scanned dir` it prints.
 
 A plugin installed in the wrong home is not an error for Hermes. The directory
-simply does not exist, nothing is logged, and memory is silently absent. That is
-the same failure shape as the incident this plugin was written to end.
+simply does not exist, nothing is logged, and memory is silently absent.
 
 ---
 
@@ -183,7 +181,7 @@ chmod 600 ~/.anhur-hermes-memory/env
 
 The process environment always wins over the file. See `.env.example` for every
 optional variable. The plugin reads this file itself — it never relies on a
-shell having sourced it, which is precisely the bug that caused the blackout.
+shell having sourced it.
 
 Only **one** external memory provider runs at a time. Setting `memory.provider`
 to `anhurdb` replaces whatever was there.
@@ -224,8 +222,7 @@ session of your configured container and reads it back. It never touches a real
 conversation: one Hermes session equals one AnhurDB session, always.
 
 Exit code is `0` for `WORKING` and `1` otherwise, for scripting. **Read the
-line, not the code** — the incident that motivated this plugin consisted
-entirely of a process exiting `0` while doing nothing.
+line, not the code** — a process can exit `0` while doing nothing.
 
 ### Common verdicts
 

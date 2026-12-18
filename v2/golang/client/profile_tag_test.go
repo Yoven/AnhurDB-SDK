@@ -35,11 +35,11 @@ func TestProfileSendsTheRequestedTag(t *testing.T) {
 
 	memoryClient := NewMemory("k", WithURL(server.URL))
 	if _, profileErr := memoryClient.Profile(context.Background(),
-		WithProfileTag("hermes-1")); profileErr != nil {
+		WithProfileTag("agent-two")); profileErr != nil {
 		t.Fatalf("Profile returned error: %v", profileErr)
 	}
-	if seenTag != "hermes-1" {
-		t.Fatalf("tag=%q, want hermes-1", seenTag)
+	if seenTag != "agent-two" {
+		t.Fatalf("tag=%q, want agent-two", seenTag)
 	}
 }
 

@@ -7,9 +7,7 @@ import (
 )
 
 // envfile_test.go — os primeiros testes que o carregamento de configuração do
-// plugin já teve. A ausência deles é parte da história: o produto vendido como
-// memória soberana passou 12,8 dias sem gravar nada porque a chave nunca chegava
-// ao processo, e não havia um único teste cobrindo esse caminho.
+// plugin já teve: se a chave não chega ao processo, nada é gravado.
 
 func writeEnvFile(t *testing.T, contents string) string {
 	t.Helper()
@@ -21,8 +19,8 @@ func writeEnvFile(t *testing.T, contents string) string {
 	return stateDir
 }
 
-// TestLoadEnvFileWithoutExport is THE regression: the exact file shape that
-// caused the 2026-07-18 blackout. Sourcing it from a POSIX shell leaves the
+// TestLoadEnvFileWithoutExport is THE regression: a file without `export`.
+// Sourcing it from a POSIX shell leaves the
 // variables shell-local and the child process sees nothing; reading the file
 // directly must work regardless.
 func TestLoadEnvFileWithoutExport(t *testing.T) {
@@ -39,7 +37,7 @@ func TestLoadEnvFileWithoutExport(t *testing.T) {
 		t.Errorf("injected = %d, want 2", injected)
 	}
 	if got := os.Getenv("ANHUR_API_KEY"); got != "chave-sem-export" {
-		t.Errorf("ANHUR_API_KEY = %q — o arquivo SEM export tem de funcionar; foi ele que causou o blackout de 12,8 dias", got)
+		t.Errorf("ANHUR_API_KEY = %q — o arquivo SEM export tem de funcionar", got)
 	}
 }
 
@@ -129,7 +127,7 @@ func TestExplicitEnvFilePathOverride(t *testing.T) {
 	}
 }
 
-// TestEmptyEnvVarDoesNotMaskTheFileKey pins the blackout shape found by the
+// TestEmptyEnvVarDoesNotMaskTheFileKey pins the case found by the
 // cross-language parity harness on 2026-07-31: a variable that EXISTS but is empty
 // (a stray `export ANHUR_API_KEY=` in a shell rc, an empty `env:` in a manifest)
 // used to suppress a perfectly valid key sitting in the env file — silently, with

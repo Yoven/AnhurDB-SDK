@@ -9,9 +9,7 @@ o loader de memory providers do Hermes
 (``plugins/memory/__init__.py:_load_provider_from_dir``) executa cada ``*.py``
 do plugin e, se um deles levantar, registra ``logger.debug`` e segue em frente
 deixando um módulo meio-inicializado em ``sys.modules``. O ``__init__.py``
-falha logo depois, o provider nunca é registrado e o usuário não vê NADA — a
-mesma assinatura do blackout de 12,8 dias do plugin do Claude Code (743
-invocações, 743 skips, exit 0, stderr vazio). Um ``import anhurdb`` no topo
+falha logo depois, o provider nunca é registrado e o usuário não vê NADA. Um ``import anhurdb`` no topo
 transformaria "SDK não instalado" em "plugin sumiu em silêncio". Importando o
 SDK dentro de função, a ausência dele vira uma mensagem explícita em
 ``is_available()`` — visível, acionável, testável.
@@ -106,11 +104,9 @@ class AnhurPluginConfig:
     def describe(self) -> str:
         """One-line, secret-free description of how configuration resolved.
 
-        Junior Tip [registrar a FONTE da chave não é enfeite — 2026-07-30]: no
-        blackout do plugin do Claude Code, a MESMA invocação funcionava ou
-        pulava dependendo do shell que a lançasse (187 sucessos intercalados
-        mascararam 743 falhas). Sem esta linha, o próximo diagnóstico volta a
-        ser adivinhação.
+        Junior Tip [registrar a FONTE da chave não é enfeite]: a MESMA
+        invocação pode funcionar ou pular dependendo do shell que a lança. Sem
+        esta linha, o diagnóstico vira adivinhação.
         """
         env_file_note = (
             f"unreadable: {self.env_file_error}"
@@ -362,9 +358,8 @@ def log_diagnostic(config: AnhurPluginConfig, level: int, message: str) -> None:
 
     Junior Tip [dois canais, de propósito — 2026-07-30]: o log do host depende
     da configuração de logging do Hermes, que o operador pode ter silenciado;
-    o arquivo do plugin depende apenas do disco. O incidente que originou este
-    plugin foi invisível justamente porque o único canal existente era um
-    ``exit 0`` mudo. Nenhum dos dois canais recebe a API key — só a FONTE dela.
+    o arquivo do plugin depende apenas do disco. Um ``exit 0`` mudo não
+    avisa ninguém. Nenhum dos dois canais recebe a API key — só a FONTE dela.
     """
     logger.log(level, "anhurdb-memory: %s", message)
     try:

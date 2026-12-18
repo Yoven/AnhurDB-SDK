@@ -1,4 +1,4 @@
-"""Regression test for the 2026-07-30 silent-truncation incident.
+"""Regression test: a multi-chunk response body must be read to EOF.
 
 aiohttp's StreamReader.read(n) with n > 0 returns as soon as the internal
 buffer is non-empty — NOT the full body. A multi-chunk search response was

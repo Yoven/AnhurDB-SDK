@@ -63,10 +63,9 @@ _TERMINAL_PHRASES = (
 class DeliveryOutcome:
     """Como uma entrega terminou.
 
-    Junior Tip [a distinção que custou 10 dias]: no log antigo, "still failing"
-    cobria tanto o banco fora do ar quanto uma rejeição permanente. São situações
-    opostas — uma se resolve sozinha, a outra nunca — e quem lia o log não tinha
-    como separá-las. Um HTTP 409 passou 10 dias parecendo queda temporária.
+    Junior Tip [a distinção que o log precisa fazer]: "still failing" sozinho cobre
+    tanto o banco fora do ar quanto uma rejeição permanente. São situações opostas —
+    uma se resolve sozinha, a outra nunca — e quem lê o log precisa separá-las.
     """
 
     error: Optional[BaseException] = None

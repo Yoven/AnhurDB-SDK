@@ -6,9 +6,9 @@
 # Junior Tip [test the alarm, not the alarmed system]: this suite never touches AnhurDB, a
 # key, or the real ~/.anhur-claude-memory. It builds synthetic plugin.log fixtures — copied
 # verbatim from lines the engine really writes — and asserts what the monitor says about
-# them. The failure this monitor exists to catch (743 silent skips) is reproduced as
+# them. The failure this monitor exists to catch (silent missing-key skips) is reproduced as
 # fixture "blackout": if a future edit breaks the pattern, that test goes red instead of the
-# memory going quiet for twelve days.
+# memory going quiet.
 
 set -u
 
@@ -98,7 +98,7 @@ run_assessment() {
 
 printf 'assess_log\n'
 
-# (a) The 2026-07 blackout: hooks firing, key missing, nothing saved for days.
+# (a) A blackout: hooks firing, key missing, nothing saved for days.
 blackout_dir="$fixture_root/blackout"
 mkdir -p "$blackout_dir"
 {
@@ -240,7 +240,7 @@ mkdir -p "$refusal_dir"
 assert_contains "startup assessment sees a first-attempt refusal" "1 failure line(s)" \
     "$(run_assessment "$refusal_dir/plugin.log")"
 
-# The line that ran 743 times in silence.
+# The missing-key line.
 key_missing=$(printf '2026-07-30T10:00:00Z ANHUR_API_KEY not set (env file: /home/u/.anhur-claude-memory/env, 0 vars loaded) — MEMORY IS NOT BEING SAVED\n' | run_filter)
 assert_contains "missing key notifies" "MEMORY FAILURE" "$key_missing"
 assert_contains "first notification carries the next step" "/anhurdb-memory:memory-health" "$key_missing"

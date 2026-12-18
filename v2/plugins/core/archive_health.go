@@ -8,8 +8,8 @@ package core
 // deliberadamente best-effort: nenhuma falha dele pode afetar o feed episódico
 // (ver archiveTranscript). Mas "best-effort + só loga" significa que ele pode
 // estar MORTO há semanas sem ninguém saber, e aí a redundância que a arquitetura
-// pressupõe simplesmente não existe. É a forma exata do apagão de julho de 2026:
-// não uma falha, um silêncio. Log registra; log não alcança ninguém.
+// pressupõe simplesmente não existe. Não é uma falha visível, é um silêncio.
+// Log registra; log não alcança ninguém.
 //
 // Junior Tip [por que um MARCADOR em disco, e não uma variável]: persist e recall
 // são PROCESSOS DIFERENTES. O archive é escrito durante o persist; o bloco

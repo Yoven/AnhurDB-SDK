@@ -1,11 +1,10 @@
 """Durable on-disk queue for turns that could not reach AnhurDB.
 
 A turn the plugin cannot persist is written to disk and retried on the next
-turn — never dropped. This is the plugin's safety net, and the whole reason
-it exists is the 2026-07-30 post-mortem: the previous safety net sat BEHIND
-the same early-return that disabled writing, so it died together with the
-thing it was supposed to protect. Here the queue depends on nothing but the
-filesystem: no API key, no network, no SDK.
+turn — never dropped. This is the plugin's safety net, so it must never sit
+BEHIND the same early return that disables writing: it would fail together with
+the thing it protects. The queue depends on nothing but the filesystem: no API
+key, no network, no SDK.
 
 Standard library only, on purpose — see the Junior Tip at the top of
 :mod:`config`.
@@ -34,10 +33,9 @@ _QUEUE_FILE_SUFFIX = ".json"
 # Process-unique suffix source: two turns queued inside the same microsecond
 # must never collide onto one filename.
 #
-# Junior Tip [colisão de nome É perda silenciosa — lição do plugin Go]: a
-# versão antiga daquele plugin nomeava o arquivo com segundo + pid, e um
-# persist multi-chunk (o caso NORMAL) sobrescrevia todos os pedaços menos o
-# último. Um contador atômico custa nada e fecha a porta.
+# Junior Tip [colisão de nome É perda silenciosa]: com um nome feito
+# só de segundo + pid, um persist multi-chunk (o caso NORMAL) sobrescreveria
+# todos os pedaços menos o último. Um contador atômico custa nada e fecha a porta.
 _queue_sequence = itertools.count()
 _queue_sequence_lock = threading.Lock()
 

@@ -311,7 +311,7 @@ TypeScript (`QueryBuilder`) both mirror the server whitelist and reject locally.
 ## SDK mapping
 
 All three SDKs use a single **`Memory`** client. See `v2/PARITY_SPEC.md` for the
-full method list. Open Beta default URL: `https://db.anhur.io`.
+full method list. Alpha default URL: `https://db.anhur.io`.
 
 ### Python
 

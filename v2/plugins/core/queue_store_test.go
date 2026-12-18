@@ -7,8 +7,8 @@ import (
 )
 
 // queue_store_test.go — fixa a máquina de estados da fila. Cada teste aqui
-// corresponde a um modo de falha que a fila baseada em NOME DE ARQUIVO permitiu
-// em produção; o nome de cada um diz qual.
+// corresponde a um modo de falha que a fila baseada em NOME DE ARQUIVO permitia;
+// o nome de cada um diz qual.
 
 func newTestQueueStore(t *testing.T) *queueStore {
 	t.Helper()

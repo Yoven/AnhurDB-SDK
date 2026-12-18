@@ -21,7 +21,7 @@ except Exception:  # noqa: BLE001 — running outside the Hermes runtime
         usado dentro do Hermes]: este plugin mora no repositório do SDK do
         AnhurDB, onde ``agent.memory_provider`` não existe — sem o fallback,
         não haveria como testar o provider fora do host, e um plugin sem teste
-        é o plugin que passou 12,8 dias quebrado. Mas um fallback silencioso é
+        quebra sem ninguém ver. Mas um fallback silencioso é
         pior que o problema: se o host renomear o módulo, herdaríamos de um
         stub, ``issubclass(attr, MemoryProvider)`` falharia no loader e o
         provider sumiria de novo em silêncio. Por isso ``is_available()``

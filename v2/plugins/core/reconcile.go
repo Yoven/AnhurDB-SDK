@@ -52,14 +52,12 @@ func markDeliveryConfirmed(cfg config, sessionID string, lineCount int) {
 // resolveConfirmedCount devolve até onde o AnhurDB confirmou, SEMEANDO o cursor de
 // confirmação a partir do de tentativa quando ele ainda não existe.
 //
-// Junior Tip [o incidente de 2026-07-31, causado por esta função não existir]: o
+// Junior Tip [por que semear a confirmação]: o
 // cursor de confirmação nasce em zero. Numa instalação que já vinha rodando, TODA
 // sessão antiga tem archive cheio e confirmação zero — então a primeira execução
 // do código novo lê "o archive tem 755 linhas, nada foi confirmado" e reenvia a
-// conversa inteira. Foi exatamente o que aconteceu no deploy: 6 chunks duplicados
-// na memória real do dono, e outras 26 sessões prestes a fazer o mesmo no persist
-// seguinte. A reconciliação, escrita para impedir perda, virou uma fábrica de
-// duplicata — o modo de falha oposto, e igualmente meu.
+// conversa inteira. Sem a semente, a reconciliação, escrita para impedir perda,
+// vira uma fábrica de duplicata.
 //
 // A semente correta é o cursor de TENTATIVA: o código antigo só o avançava depois
 // de processar o delta, e todo chunk daquele delta foi enviado ou enfileirado (a

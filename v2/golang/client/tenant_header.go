@@ -15,10 +15,10 @@ import "fmt"
 // whole name may reach 64+1+64+4 = 133. The master-key path refuses a longer
 // X-Tenant-ID with HTTP 400 (server/middleware/auth_master_tenant.go).
 //
-// Junior Tip [incident 2026-11-22]: this was 64 for the WHOLE name. Agents
-// address stores like "<36-char client>_kaveo-veterinaria-vacinacao-4d7d5ed7_lib"
-// (78 chars), so every agent call for 50 tenants failed here before leaving the
-// process and their uploaded files stayed at status=processing for hours.
+// Junior Tip [why not 64]: 64 is the limit of each PART, not of the whole name.
+// A store like "<36-char client>_example-tenant-with-long-name-0a1b2c_lib"
+// (77 chars) is valid; a 64 cap here would refuse it before any request leaves
+// the process.
 const maxTenantIDLength = 133
 
 // validateTenantIDHeader reports whether tenantID may be sent as X-Tenant-ID.

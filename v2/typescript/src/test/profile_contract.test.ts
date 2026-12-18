@@ -68,10 +68,10 @@ describe("profile(containerTag) — the tag is an IN-TENANT filter", () => {
     // even though handler/profile.go has always read `tag` from the query
     // string (live: another container's tag answered 200 with ITS 6 records).
     const { requests } = await recordWire(LIVE_PROFILE,
-      () => memory.profile("hermes-1"));
+      () => memory.profile("agent-two"));
     assert.equal(requests.length, 1);
     assert.equal(requests[0].url.pathname, "/api/v1/profile");
-    assert.equal(requests[0].url.searchParams.get("tag"), "hermes-1");
+    assert.equal(requests[0].url.searchParams.get("tag"), "agent-two");
   });
 
   it("falls back to the client's own tag when none is given", async () => {

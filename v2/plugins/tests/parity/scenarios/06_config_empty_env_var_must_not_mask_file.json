@@ -1,7 +1,7 @@
 {
   "name": "06_config_empty_env_var_must_not_mask_file",
   "rule": "config",
-  "why": "A wrapper script that does `export ANHUR_API_KEY=` (or a systemd unit with an empty Environment=) leaves the variable SET but empty. An empty string is not a value: it must not shadow a perfectly good key sitting in the env file. This is the same shape as the incident - configuration present, plugin inert - and it is the one case where the two implementations were found to disagree.",
+  "why": "A wrapper script that does `export ANHUR_API_KEY=` (or a systemd unit with an empty Environment=) leaves the variable SET but empty. An empty string is not a value: it must not shadow a perfectly good key sitting in the env file. That would leave configuration present but the plugin inert, and it is the one case where the two implementations were found to disagree.",
   "given": {
     "env_file_location": "state_dir",
     "env_file_lines": [

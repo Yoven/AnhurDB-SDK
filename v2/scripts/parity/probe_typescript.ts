@@ -48,7 +48,7 @@ async function main(): Promise<number> {
 
   let recordId = 0;
   try {
-    // Junior Tip [EnsureSession]: createSession must precede add on HEL1.
+    // Junior Tip [EnsureSession]: createSession must precede add on the hosted API.
     const registeredSessionId = await mem.createSession();
     emit("CreateSession", true, `id=${registeredSessionId}`);
   } catch (err) {

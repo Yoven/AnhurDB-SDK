@@ -2,17 +2,13 @@ package core
 
 // envfile.go — o plugin lê a PRÓPRIA configuração, sem depender de semântica de shell.
 //
-// Junior Tip [o blackout de 2026-07-18 a 2026-07-30 — por que este arquivo existe]:
-// os hooks faziam `. $HOME/.anhur-<plugin>-memory/env 2>/dev/null` e o binário lia
-// só `os.Getenv`. Em POSIX sh, `.` sem `export` cria variável de SHELL, que o
-// processo filho NÃO herda. Em 2026-07-18T18:34:03Z o arquivo env foi reescrito a
-// partir do .env.example (que também não tem `export`) e perdeu as três linhas
-// `export` que os backups anteriores ainda têm. Dezesseis minutos depois veio o
-// primeiro `ANHUR_API_KEY not set — skipping`, e a partir dali foram 743
-// invocações de hook com 743 skips: 100% de perda por 12,8 dias, com `exit 0`,
-// stdout vazio e stderr vazio. Nem o modelo nem o usuário tinham como saber.
+// Junior Tip [por que este arquivo existe]: um hook que faz
+// `. $HOME/.anhur-<plugin>-memory/env 2>/dev/null` e um binário que lê só
+// `os.Getenv` dependem do `export` em cada linha. Em POSIX sh, `.` sem `export`
+// cria variável de SHELL, que o processo filho NÃO herda: o binário vê a chave
+// vazia e não grava nada.
 //
-// A correção NÃO é `export` no arquivo do dono (conserta uma máquina) nem
+// A correção NÃO é `export` no arquivo do usuário (conserta uma máquina) nem
 // `set -a` no hooks.json (continua refém do shell e engole erro de sintaxe com o
 // `2>/dev/null`). É esta: o binário lê o arquivo, então funciona igual sob
 // qualquer executor de hook, em qualquer shell, e — o que mais importa — o
@@ -22,10 +18,9 @@ package core
 // Junior Tip [precedência: ambiente VENCE arquivo]: uma variável já presente no
 // ambiente do processo nunca é sobrescrita. Isso preserva override por invocação
 // (CI, teste, `ANHUR_URL=... plugin recall`) e mantém compatível quem já exporta
-// no shell. O efeito colateral perverso dessa mesma precedência foi o que
-// mascarou a falha por 12 dias: nas poucas vezes em que a chave estava exportada
-// no terminal, o persist funcionava — 187 sucessos intercalados que faziam o
-// sistema parecer vivo. Por isso o chamador DEVE logar a FONTE da chave.
+// no shell. O efeito colateral dessa precedência: uma chave exportada no terminal
+// esconde um arquivo env ausente ou quebrado, e o plugin funciona num terminal e
+// falha em outro. Por isso o chamador DEVE logar a FONTE da chave.
 
 import (
 	"bufio"
@@ -95,8 +90,8 @@ func loadEnvFileInto(envFilePath string) (injectedCount int, readErr error) {
 		// `export ANHUR_API_KEY=` esquecido num shell rc, ou um `env:` vazio num
 		// manifesto, DESLIGAVA a memória enquanto uma chave perfeitamente válida
 		// estava no arquivo ao lado, e o log dizia "key source=missing" sem apontar
-		// para o culpado. É a forma exata do apagão de 12,8 dias de julho de 2026:
-		// não uma falha, um silêncio. Pior, o próprio Go já discordava de si mesmo —
+		// para o culpado. Não é uma falha visível, é um silêncio.
+		// Pior, o próprio Go já discordava de si mesmo —
 		// envOr() (ANHUR_URL, ANHUR_CONTAINER, ANHUR_ARCHIVE_DIR) sempre tratou vazio
 		// como ausente, então só a chave se comportava assim. Achado pelo harness de
 		// paridade contra o Python, que já fazia certo (config.py _first_non_empty).

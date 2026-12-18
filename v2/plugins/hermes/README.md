@@ -31,13 +31,22 @@ The engine is a **single static Go binary that dogfoods the official AnhurDB Go 
 and has **zero runtime dependencies** (no python, no jq, no curl). The plugin also registers the
 AnhurDB **MCP tools** for explicit recall/store during a session.
 
+> **MCP key (since 0.2.19).** The MCP endpoint refuses a connection without a key (HTTP 401), and it
+> binds the session to that key's tenant. `.mcp.json` therefore gets the key from a `headersHelper`
+> (`scripts/mcp-headers.sh`) that reads **`~/.anhur-hermes-memory/env`**, the same file the hooks use.
+> It deliberately ignores `ANHUR_API_KEY` in the Claude Code process environment: that is where the
+> default `anhurdb-memory` plugin's opt-in puts the *other* identity's key, and a static
+> `"${ANHUR_API_KEY}"` header would make the Hermes tools read and write that other tenant. With no
+> usable key in the Hermes file the helper sends none, so the MCP server shows as failed (401).
+
 ## What's in here
 
 ```
 plugins/hermes/
 ├── .claude-plugin/plugin.json    # plugin manifest (name: anhurdb-memory-hermes)
-├── .mcp.json                     # registers the AnhurDB MCP server (https://db.anhur.io/mcp)
+├── .mcp.json                     # registers the AnhurDB MCP server (https://db.anhur.io/mcp, key via headersHelper)
 ├── hooks/hooks.json              # SessionStart→recall, Stop+SessionEnd→persist
+├── scripts/mcp-headers.sh        # MCP headersHelper: X-API-Key from ~/.anhur-hermes-memory/env
 ├── cmd/anhur-hermes-memory/      # thin main → core.Run with the Hermes identity
 │   └── main.go
 ├── go.mod / Makefile             # build → bin/anhur-hermes-memory-<os>-<arch> (static)

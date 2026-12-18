@@ -1,6 +1,6 @@
-"""Configuration loading — the exact layer that failed for 12.8 days.
+"""Configuration loading — the layer that decides whether anything is saved.
 
-Every test here maps to a concrete way the 2026-07-18→07-30 blackout became
+Every test here maps to a concrete way a missing key can stay
 invisible: a file the process could not read, a variable that only existed in
 some shell, and a log that never said which of the two had happened.
 """

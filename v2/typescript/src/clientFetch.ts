@@ -23,8 +23,7 @@ import { readErrorBodyExcerpt, typedErrorForResponse } from "./clientResponse.js
  *
  * Default 30_000ms matches the Python SDK and the Go SDK so all three fail at
  * the same boundary. Override via ANHUR_REQUEST_TIMEOUT_MS for long-running
- * hosted paths (e.g. HEL1 E2E search auto-embed, which routinely exceeds 30s
- * under DeepInfra load while Go's e2e runner already uses 90s).
+ * hosted paths (e.g. a search that also embeds the query under load).
  */
 export const REQUEST_TIMEOUT_MS = (() => {
   const fromEnv = Number(process.env.ANHUR_REQUEST_TIMEOUT_MS || "");

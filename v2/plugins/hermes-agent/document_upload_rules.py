@@ -20,9 +20,9 @@ from .file_refs_paths import clean_path
 
 # Largest document uploaded as an attachment (128 KiB).
 #
-# Junior Tip [calibration measured by the Go plugin, 2026-12-03]: 332 .md files in
-# the Anhur workspace: p50 8 KiB, p95 43 KiB, p99 71 KiB, max 92 KiB. 128 KiB sits
-# above that max, so honest notes and specs fit, while a pasted log named *.txt
+# Junior Tip [calibration measured by the Go plugin, 2026-12-03]: 332 .md files of
+# one documentation-heavy workspace: p50 8 KiB, p95 43 KiB, p99 71 KiB, max 92 KiB.
+# 128 KiB sits above that max, so honest notes and specs fit, while a pasted log named *.txt
 # (megabytes) does not. It also bounds what one turn may read into memory and push
 # over the network: 5 uploads x 128 KiB = 640 KiB worst case.
 MAX_DOCUMENT_UPLOAD_BYTES = 128 << 10

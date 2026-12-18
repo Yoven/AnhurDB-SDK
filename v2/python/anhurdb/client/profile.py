@@ -42,7 +42,7 @@ class ProfileMixin:
         the handler takes the tenant from the auth middleware context and reads
         ``tag`` only from the query string (``handler/profile.go:63-66``), so
         passing another container's tag cannot reach another tenant's data.
-        Verified live 2026-09-14 with the owner key: ``?tag=hermes-1`` (a
+        Verified live 2026-09-14 with the owner key: ``?tag=agent-two`` (a
         different container on the same tenant) answered 200 with that
         container's own small counters, and ``?tag=*`` was treated as a literal
         tag, not a wildcard.

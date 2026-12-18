@@ -14,8 +14,8 @@ precisa viver e ser usada no MESMO loop; centralizar aqui garante isso.
 
 This plugin dogfoods the SDK on purpose: the Claude Code plugin exercises the
 Go SDK, this one exercises the Python SDK. Bugs users would hit are bugs we
-hit first — e.g. the 2026-07-30 ``_read_capped_body`` truncation fix that made
-searches intermittently return ``[]`` with no error.
+hit first — e.g. a truncated response body that makes a search return ``[]``
+with no error.
 """
 
 from __future__ import annotations
@@ -203,9 +203,8 @@ class AnhurRuntime:
         """Register the Hermes session id as an AnhurDB session (idempotent).
 
         Junior Tip [session-first: ADR-0014 tornou ``session_id`` OBRIGATÓRIO
-        na escrita]: sem registrar a sessão, TODA gravação volta 400. Foi
-        exatamente assim que o agente ``hub_growth`` passou três dias sem
-        formar um hub. Registrar é barato e idempotente; não registrar é
+        na escrita]: sem registrar a sessão, TODA gravação volta 400.
+        Registrar é barato e idempotente; não registrar é
         perder tudo em silêncio.
         """
         cleaned_session_id = (session_id or "").strip()

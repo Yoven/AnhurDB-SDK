@@ -106,8 +106,7 @@ and the shell would pass the extra paths to the binary as arguments.
 Prints an `<anhur-memory>` block = key, endpoint and AnhurDB are all good.
 
 **Prints no block: do NOT read the exit code, and do NOT call it an empty memory.** The engine
-always exits 0 (core.go:172-179) — 743 consecutive failures in the 2026-07 blackout all exited
-cleanly, which is exactly why nobody noticed. Read `tail -n 3 ~/.anhur-claude-memory/plugin.log`
+always exits 0 by design, even when it saved nothing. Read `tail -n 3 ~/.anhur-claude-memory/plugin.log`
 and name the line that explains it: `recall: profile failed` = AnhurDB unreachable;
 `ANHUR_API_KEY not set` = the key could not be read. A non-zero exit means something else
 entirely — the `bin/` wrapper found no binary for this OS/arch.

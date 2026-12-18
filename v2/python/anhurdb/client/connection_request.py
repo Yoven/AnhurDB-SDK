@@ -124,7 +124,7 @@ class RequestExecutionMixin:
             ) as response:
                 # SECURITY: cap preservado DENTRO de _read_capped_body — que lê
                 # até EOF em loop (o read(n) único truncava; ver a Junior Tip
-                # do helper e o incidente de busca vazia de 2026-07-30).
+                # do helper).
                 raw = await read_capped_body(response, self._max_response_size)
                 body_text = raw.decode("utf-8", errors="replace")
 

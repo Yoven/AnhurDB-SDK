@@ -7,12 +7,10 @@ Run it and read ONE line at the bottom. Everything above it is evidence.
     python3 verify.py --no-network # local checks only (can never say WORKING)
     python3 verify.py --help
 
-Junior Tip [por que este arquivo existe — incidente de 2026-07-30]: o plugin
-irmão (Claude Code) passou 12,8 dias sem gravar NADA: 743 invocações de hook,
-743 skips, exit 0, stdout e stderr vazios. Ninguém percebeu porque todo mundo
-olhava STATUS ("rodou? deu 0? então está bom") em vez de EFEITO ("gravou?
-voltou na leitura?"). Este verificador olha EFEITO. O código de saída existe só
-para script; o veredito é a linha final, em texto.
+Junior Tip [por que este arquivo existe — EFEITO, não STATUS]: um plugin
+pode sair com 0 sem gravar NADA. STATUS ("rodou? deu 0?") não prova nada; EFEITO
+prova ("gravou? voltou na leitura?"). Este verificador olha EFEITO. O código de
+saída existe só para script; o veredito é a linha final, em texto.
 
 Junior Tip [o que este verificador NÃO faz]: ele não conserta nada e não
 instala nada. Cada falha imprime o comando exato do conserto e para de fingir
@@ -535,8 +533,8 @@ def step_config(report: Report, provider: Any, hermes_home: Path) -> bool:
     """Where the key came from, and whether the provider calls itself ready.
 
     The API key VALUE never appears here — only its source. That is the whole
-    point: ``key source=file`` vs ``key source=missing`` is the diagnostic the
-    2026-07-30 blackout lacked.
+    point: ``key source=file`` vs ``key source=missing`` is what
+    tells a missing key from a working one.
     """
     config = getattr(provider, "config", None)
     if config is None:

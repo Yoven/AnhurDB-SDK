@@ -22,7 +22,7 @@ type SessionStats struct {
 //
 // Junior Tip [has_more paging]: without following has_more/next_offset, agents
 // only ever saw the first page (server default limit=50). That silently stalled
-// consolidation on large tenants (bench-1 had 356 sessions; page 0 looked "done").
+// consolidation on large tenants (page 0 alone looked "done").
 type sessionsWrapper struct {
 	Sessions   []SessionStats `json:"sessions"`
 	Count      int            `json:"count"`

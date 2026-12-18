@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import tempfile
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -51,8 +52,7 @@ BASE_URL = os.environ.get("ANHUR_URL", "https://db.anhur.io")
 
 WIRE_LOG_PATH = os.environ.get(
     "AST_WIRE_LOG",
-    "/tmp/claude-1000/-home-junior-Projects-yoven-Anhur/"
-    "e352e771-a074-42d0-a82e-a6151ebb7083/scratchpad/ast/py_wire.jsonl",
+    os.path.join(tempfile.gettempdir(), "anhur-ast-wire", "py_wire.jsonl"),
 )
 
 requires_live = pytest.mark.skipif(
@@ -167,6 +167,7 @@ class AstFixture:
             "error": error,
             "note": note,
         }
+        os.makedirs(os.path.dirname(WIRE_LOG_PATH) or ".", exist_ok=True)
         with open(WIRE_LOG_PATH, "a") as handle:
             handle.write(json.dumps(line) + "\n")
         _LAST_WIRE["body"] = None

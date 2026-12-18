@@ -204,9 +204,8 @@ type turnCandidate struct {
 // displayable, not superseded or archived, and not already injected this session.
 //
 // Junior Tip [two dedupe keys per record]: the record id catches the same record seen
-// again. The text fingerprint catches DIFFERENT ids with the same sentence — the live
-// tenant holds a fact and a risk that share one summary verbatim (ids 39308 and 39317,
-// observed 2026-11-22). Showing both would spend the token budget saying one thing twice.
+// again. The text fingerprint catches DIFFERENT ids with the same sentence — a
+// tenant can hold a fact and a risk that share one summary verbatim. Showing both would spend the token budget saying one thing twice.
 func selectNewTurnRecords(searchResults []client.SearchResult, seenSet *turnSeenSet, maxInjected int) []turnCandidate {
 	batchSeen := newTurnSeenSet()
 	candidates := make([]turnCandidate, 0, maxInjected)
