@@ -94,6 +94,11 @@ async with Memory(api_key="anhur_xxx") as client:
         score=8,
     )
 
+    # score defaults to 5 when omitted. An explicit score=0 means "unjudged":
+    # it is sent as score=0 with weight=0.5 (the engine's unjudged prior),
+    # not weight=0.0. Same rule in add() (pinned or mode="regular") and create().
+    await client.create("session-1", "A summary of other records", score=0)
+
     # Search
     results = await client.search("data scientist", sessions_all(), limit=10)
 

@@ -5,6 +5,14 @@
 Changes on the tree after the `v2/golang/v4.2.0` tag. The version constant still
 says 4.2.0; no tag carries these yet.
 
+### Changed — explicit score 0 means "unjudged" (2026-12-18; same rule in Python and TypeScript)
+- `WithCreateScore(0)` / `WithScore(0)` now put `score: 0` AND `weight: 0.5` on the wire (the
+  engine's unjudged value prior). Before, an explicit 0 sent `weight: 0.0` and the engine stored it
+  as given, so the record sat in the narrowest vector band until the next recompute. Scores >= 1
+  and an OMITTED score (default 5, weight 0.5) are unchanged. Rule: `weightSeedForScore`.
+- Why it exists: aggregate writers never judge salience, and the default 5 gave summaries
+  V = 0.444, below the unjudged prior 0.5; they now pass 0.
+
 ### Added (after 4.2.0, already on main)
 - `WithAcervoAsOf("YYYY-MM-DD")`: the L4 acervo reference day (`acervo_as_of`, ADR-0049 §9),
   only with `public_library` / `library_all`; refused locally (400) on other scopes or a bad day.

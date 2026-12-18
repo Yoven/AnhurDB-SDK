@@ -63,6 +63,10 @@ class CreateRequest(BaseModel):
 
     summary: str = Field(default="")
     content: str = Field(default="")
+    # Junior Tip [score 0 = unjudged]: ``weight`` defaults to the unjudged prior
+    # 0.5, so ``CreateRequest(score=0)`` already seeds 0.5. The ``create()`` /
+    # ``add()`` paths set ``weight`` explicitly through ``weight_seed_for_score``
+    # (``client/unjudged_weight.py``) so ``score=0`` never becomes weight 0.0.
     score: int = Field(default=5)
     weight: float = Field(default=0.5)
     status: str = Field(default="saved")

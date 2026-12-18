@@ -54,6 +54,9 @@ type addConfig struct {
 
 // WithScore sets the salience score (typically 0-10) on the record being added.
 // When omitted, the SDK falls back to the historical default of 5.
+//
+// An EXPLICIT 0 means "unjudged": it goes on the wire as score 0 with weight
+// 0.5 (the engine's unjudged prior), not weight 0.0. See weightSeedForScore.
 func WithScore(score int) AddOption {
 	return func(cfg *addConfig) {
 		cfg.score = &score

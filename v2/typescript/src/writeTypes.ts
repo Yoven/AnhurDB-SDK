@@ -14,7 +14,10 @@ import type { MemoryType } from "./coreTypes.js";
 
 /** Options for `Memory.add()`. */
 export interface AddOptions {
-  /** Importance rating 1-10 (default 5). */
+  /**
+   * Importance rating 1-10 (default 5 when omitted). An EXPLICIT `0` means
+   * "unjudged": `score: 0` with `weight: 0.5` on the wire (see `CreateOptions`).
+   */
   score?: number;
   /** Memory type (default "episodic"). */
   type?: MemoryType;
@@ -127,7 +130,13 @@ export interface BatchUpdateResult {
 export interface CreateOptions {
   /** Memory type (default "episodic"). Written verbatim. */
   type?: MemoryType;
-  /** Importance rating 1-10 (default 5). Written verbatim. */
+  /**
+   * Importance rating 1-10 (default 5 when omitted). Written verbatim.
+   *
+   * An EXPLICIT `0` means "unjudged": it goes on the wire as `score: 0` with
+   * `weight: 0.5` (the engine's unjudged prior), not `weight: 0`. Aggregate
+   * writers that never judge salience should pass `0`. See `weightSeedForScore`.
+   */
   score?: number;
   /**
    * Record status, written verbatim (default "saved").

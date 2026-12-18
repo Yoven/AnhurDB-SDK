@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Union
 from .connection import HTTPConnection
 from .container_tag import _build_metadata_json
 from .local_refusals import invalid_argument
+from .unjudged_weight import weight_seed_for_score
 from .write_receipt import _add_result_from_record
 from ..models import AddResult, CreateRequest, MemoryType
 
@@ -68,7 +69,13 @@ class RecordCreateMixin:
             content:     The record body (required).
             type:        Memory type — a ``MemoryType`` or its plain string
                          value. Server default ``episodic`` when unset.
-            score:       Importance 1-10. Server default 5 when unset.
+            score:       Importance 1-10. When omitted the SDK sends its own
+                         default of 5 (it does not leave the choice to the
+                         server). An EXPLICIT ``0`` means "unjudged": it goes
+                         on the wire as ``score=0`` with ``weight=0.5`` (the
+                         engine's unjudged prior), not ``weight=0.0``.
+                         Aggregate writers that never judge salience should
+                         pass ``0``.
             status:      Record status. Server default ``saved`` when unset.
             related_ids: Graph edges to sibling records.
             valid_from:  RFC3339 start of the validity window. Delivered as a
@@ -110,7 +117,7 @@ class RecordCreateMixin:
             request_fields["type"] = type
         if score is not None:
             request_fields["score"] = score
-            request_fields["weight"] = round(score / 10, 4)
+            request_fields["weight"] = round(weight_seed_for_score(score), 4)
         if status is not None:
             request_fields["status"] = status
         if related_ids is not None:

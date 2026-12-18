@@ -318,6 +318,11 @@ const created = await mem.create(sessionId, "Ship the parity release", {
 });
 ```
 
+**Scores.** `score` defaults to `5` when omitted. An explicit `score: 0` means *unjudged*: it is
+sent as `score: 0` with `weight: 0.5` (the engine's unjudged prior), not `weight: 0`. Use it for
+records that aggregate other records and carry no salience judgement of their own. Same rule in
+`add()` (pinned or `mode: "regular"`), `create()` and the Go and Python SDKs.
+
 ### Record CRUD
 
 ```typescript

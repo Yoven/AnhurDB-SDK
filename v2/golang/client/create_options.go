@@ -39,7 +39,13 @@ func WithCreateType(memType string) CreateOption {
 	}
 }
 
-// WithCreateScore sets the salience score (typically 0-10). Defaults to 5.
+// WithCreateScore sets the salience score (typically 0-10). Defaults to 5 when
+// the option is omitted.
+//
+// An EXPLICIT 0 means "unjudged": it goes on the wire as score 0 with weight
+// 0.5 (the engine's unjudged prior), not weight 0.0. Aggregate writers that
+// never judge salience (summaries, hubs, documents) should pass 0 instead of
+// letting the default 5 under-weight them. See weightSeedForScore.
 func WithCreateScore(score int) CreateOption {
 	return func(cfg *createConfig) {
 		cfg.score = &score

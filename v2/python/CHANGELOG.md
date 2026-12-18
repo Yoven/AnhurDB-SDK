@@ -4,6 +4,15 @@
 
 Not yet tagged; the version stays 4.2.0 until a release is cut.
 
+### Changed — explicit score 0 means "unjudged" (2026-12-18; same rule in Go and TypeScript)
+- `create(..., score=0)` and `add(..., score=0)` now send `score=0` AND `weight=0.5` (the engine's
+  unjudged value prior). Before, an explicit 0 sent `weight=0.0`, which the engine stores as given
+  (narrowest vector band until the next recompute). Scores >= 1 and an OMITTED score (default 5,
+  weight 0.5) are unchanged. Rule: `weight_seed_for_score` in `anhurdb/client/unjudged_weight.py`.
+- Docstring fix: `create(score=...)` said "Server default 5 when unset"; the 5 is the SDK's own.
+- Why: aggregate writers never judge salience, and the default 5 gave summaries V = 0.444, below
+  the unjudged prior 0.5; they now pass 0.
+
 ### Added (on `main` since 4.2.0)
 - `acervo_as_of` search option (ADR-0049 §9): the L4 rule DAY (`YYYY-MM-DD`), valid only with
   `public_library` / `library_all`, refused locally otherwise.

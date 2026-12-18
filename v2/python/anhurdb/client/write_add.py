@@ -20,6 +20,7 @@ from typing import Any, Dict, Optional
 
 from .container_tag import _build_metadata_json
 from .local_refusals import invalid_argument
+from .unjudged_weight import weight_seed_for_score
 from .sessions import SessionMixin
 from .write_receipt import _add_result_from_ingest, _add_result_from_record
 from ..models import AddResult, CreateRequest, MemoryType
@@ -67,7 +68,9 @@ class AddMixin(SessionMixin):
             text:       The text to remember (required, non-empty).
             mode:       ``"ingest"`` or ``"regular"``.
             score:      Importance 1-10. Pinning it (any mode) forces the
-                        ``/records`` path.
+                        ``/records`` path. An EXPLICIT ``0`` means "unjudged":
+                        ``score=0`` with ``weight=0.5`` on the wire, not
+                        ``weight=0.0``; omitted keeps the SDK default of 5.
             type:       Memory type. Pinning it (any mode) forces the
                         ``/records`` path.
             metadata:   Optional metadata. A non-empty dict (any mode)
@@ -159,7 +162,7 @@ class AddMixin(SessionMixin):
             summary=summary,
             content=text,
             score=effective_score,
-            weight=effective_score / 10,
+            weight=weight_seed_for_score(effective_score),
             metadata=_build_metadata_json(self._container_tag, metadata),
         )
 

@@ -205,7 +205,7 @@ func (m *Memory) createRecord(ctx context.Context, text string, cfg *addConfig) 
 		"type":           recordType,
 		"dimension":      0,
 		"prefix":         "",
-		"weight":         float64(score) / 10,
+		"weight":         weightSeedForScore(score),
 		"score":          score,
 		"vector":         "",
 		"related_ids":    []int{},

@@ -541,3 +541,29 @@ Rules, identical in the three and mirroring the server (`ParseAcervoAsOf`): stri
 trimming, no timestamps, no one-digit months), year 1900..2099, empty/unset = omitted (server: today,
 UTC); accepted ONLY with scopes `public_library` and `library_all`. Any other scope or a malformed
 day is refused locally with `INVALID_PARAM` (`invalid_request`), no request sent.
+
+## Explicit score 0 means "unjudged" (unreleased, 2026-12-18)
+
+Applies to every write that sends a `weight` derived from `score`: `Create` / `create` and the
+records door of `Add` / `add` (pinned score, or `mode="regular"`). One rule, in ONE named function
+per SDK:
+
+| SDK | Rule function | Prior constant |
+|---|---|---|
+| Go | `weightSeedForScore` (`client/unjudged_weight.go`) | `unjudgedWeightSeed` |
+| Python | `weight_seed_for_score` (`anhurdb/client/unjudged_weight.py`) | `UNJUDGED_WEIGHT_SEED` |
+| TypeScript | `weightSeedForScore` (`src/unjudgedWeight.ts`) | `UNJUDGED_WEIGHT_SEED` |
+
+| Caller passes | Wire `score` | Wire `weight` |
+|---|---|---|
+| nothing (omitted) | `5` | `0.5` (unchanged: the SDK default of 5 stays) |
+| `score >= 1` | the score | `score / 10` (unchanged) |
+| **explicit `0`** | `0` | **`0.5`** (was `0.0`) |
+| negative | as given | `score / 10` (unchanged) |
+
+Why: the engine reads a stored score of 0 as "unjudged" and gives it the value prior
+`V = 0.5` (`UnjudgedValuePrior`, AnhurDB `server/cognitive/weight.go`, `ValueFromScore(score < 1)`),
+while a score of 5 yields `V = (5 - 1) / 9 = 0.444`, below that prior. The engine stores the client
+`weight` as given (it only clamps to [0, 1]), so an unjudged record must be seeded at 0.5, not
+`0 / 10 = 0.0`. Writers that never judge salience (consolidation summaries, hub records, documents)
+pass an explicit 0. Omitting the score keeps the old default of 5; that contract is not changed.

@@ -18,6 +18,7 @@
 import type { HttpClient } from "./client.js";
 import type { MemoryType } from "./coreTypes.js";
 import { truncateSummary } from "./summary.js";
+import { weightSeedForScore } from "./unjudgedWeight.js";
 import type { AddOptions, AddResult, IngestPayload, RecordPayload } from "./writeTypes.js";
 
 /**
@@ -104,7 +105,7 @@ export async function writeRecord(
     type: write.type,
     dimension: 0,
     prefix: "",
-    weight: write.score / 10,
+    weight: weightSeedForScore(write.score),
     score: write.score,
     vector: "",
     related_ids: write.relatedIds ?? [],

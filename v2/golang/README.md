@@ -124,6 +124,11 @@ created, err := mem.Create(ctx, sessionID, "Ship the parity release",
 )
 ```
 
+`score` defaults to `5` when the option is omitted. An explicit `WithCreateScore(0)` /
+`WithScore(0)` means *unjudged*: it is sent as `score: 0` with `weight: 0.5` (the engine's
+unjudged prior), not `weight: 0`. Use it for records that aggregate other records and carry no
+salience judgement of their own.
+
 ### Search planes (`scope`) and the session filter (ADR-0014)
 
 `sessions` is a **required** argument on every search: `anhurdb.SessionsAll()`

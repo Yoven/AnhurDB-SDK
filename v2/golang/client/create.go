@@ -94,7 +94,7 @@ func (m *Memory) Create(ctx context.Context, sessionUUID, content string, opts .
 		"type":           recordType,
 		"dimension":      0,
 		"prefix":         "",
-		"weight":         float64(score) / 10,
+		"weight":         weightSeedForScore(score),
 		"score":          score,
 		"vector":         "",
 		"related_ids":    relatedIDs,
